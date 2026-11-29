@@ -345,6 +345,8 @@ youtubei.googleapis.com
 play.google.com
 chromewebstore.google.com
 addons.mozilla.org
+# Third-party Android app store (APK downloads, mostly games; bypasses the blocked Play Store) seen in proxy report 2026-11-28 (Antoine, 10:24-10:31, Chrome, 32 accesses, amid Drive Mad mirror attempts)
+.aptoide.com
 
 # ---------------------------------------------------------------------------
 # Games - browser game portals (seen in proxy logs first)
@@ -469,6 +471,21 @@ sites.google.com
 .drivemad.com
 .ragdollhit.com
 .funny-school.github.io
+# Drive Mad mirrors / driving browser games / game portals seen in proxy report 2026-11-28 (Antoine, 10:24-10:43, Chrome, amid blocked drivemad.com / ragdollhit.com / slope3.com / drivinggames.io attempts):
+# Drive Mad unblocked mirrors 10:24-10:35 (drivemad.web.app: only this subdomain, not web.app), Slow Roads 10:32, Racing Limits 10:43,
+# Infinite Driving and its developer Frame Synthesis 10:30-10:35, Fancade 10:24-10:25, Jopi games portal 10:31, Math Playground (math-themed games site, like hoodamath / duckmath) 10:35
+.drivemadunblocked.io
+.drivemad.school
+.drivemad.web.app
+.maddrive.io
+.slowroads.io
+.racinglimits.io
+.infinite-driving.com
+.framesynthesis.com
+.framesynthesis.net
+.fancade.com
+.jopi.com
+.mathplayground.com
 
 # ---------------------------------------------------------------------------
 # Games - .io multiplayer games

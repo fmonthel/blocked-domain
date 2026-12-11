@@ -285,6 +285,8 @@ youtubei.googleapis.com
 .vpnbook.com
 .zoogvpn.com
 .x-vpn.com
+# X-VPN alternate domain seen in proxy report 2026-12-10 (Timothé, 20:50, Chrome, same session as blocked protonvpn.com / surfshark.com attempts), blocked on parent request
+.xvpn.io
 .keepsolid.com
 .speedify.com
 .hoxx.com
@@ -313,6 +315,12 @@ youtubei.googleapis.com
 .lantern.io
 .ultrasurf.us
 .torproject.org
+
+# ---------------------------------------------------------------------------
+# Anti-detect / multi-profile browsers (spoofed fingerprints, built-in proxies)
+# ---------------------------------------------------------------------------
+# Nstbrowser seen in proxy report 2026-12-10 (Timothé, 20:49-20:50, Chrome, 7 accesses, alongside xvpn.io), blocked on parent request
+.nstbrowser.io
 
 # ---------------------------------------------------------------------------
 # Web proxies / filter bypass

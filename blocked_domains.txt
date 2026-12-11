@@ -691,6 +691,12 @@ copilot.cloud.microsoft
 .wdfl.co
 .alchemyx.online
 .floxis.tech
+# Unidentified domains seen in proxy report 2026-12-10 (Timothé, Chrome, during the 20:46-20:56 xvpn.io / nstbrowser.io session), blocked on parent request:
+# globalchat1.com 20:46-20:50 (probable online chat), z3d9.com 20:46-20:50, nerdtown.cc 20:54-20:56 (possible games site), cloudnestra.uk 20:54 (embedded player used by pirate streaming sites)
+.globalchat1.com
+.z3d9.com
+.nerdtown.cc
+.cloudnestra.uk
 
 # ---------------------------------------------------------------------------
 # Gambling - whole top-level domains

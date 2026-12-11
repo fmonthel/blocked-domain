@@ -522,6 +522,8 @@ sites.google.com
 # Browser .io games seen in proxy report 2026-11-26 (Antoine, Chrome, during the ubg01.gitlab.io / ubg235.pages.dev session): EvoWorld.io 15:05-15:07, YoHoHo.io 15:02
 .evoworld.io
 .yohoho.io
+# 2v2.io (build-and-shoot multiplayer .io game) seen in proxy report 2026-12-10 (Timothé, 18:29-20:50, Chrome, 30 accesses, alongside game ad networks cpmstar / venatus)
+.2v2.io
 
 # ---------------------------------------------------------------------------
 # Games - platforms, launchers and multiplayer services
@@ -565,6 +567,11 @@ sites.google.com
 .easyfun.gg
 # Tall Team (Smash Karts studio) seen in proxy report 2026-11-11 (Timothé, 16:02, Chrome, during blocked smashkarts.io / poki.com attempts)
 .tall.team
+# Game mod / indie game platforms and an MMORPG seen in proxy report 2026-12-10 (Timothé, Chrome): ModDB 18:47, IndieDB 18:47-18:48, mod.io 18:47, Tibia (CipSoft MMORPG) 19:02
+.moddb.com
+.indiedb.com
+.mod.io
+.tibia.com
 
 # ---------------------------------------------------------------------------
 # AI platforms (chatbots, image/video/music generators, AI companions)

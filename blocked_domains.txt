@@ -494,6 +494,18 @@ sites.google.com
 .fancade.com
 .jopi.com
 .mathplayground.com
+# Among Us browser clones / unblocked-games mirrors seen in proxy report 2026-12-12 (Timothé, 12:14-12:20, Chrome, amid blocked tag-game / twoplayergames / now.gg / 2player-online.github.io attempts):
+# Bloob.io multiplayer browser-games portal 12:14-12:17, Among Us online clones 12:17-12:20 (amongus-online.gitlab.io: only this subdomain, not gitlab.io),
+# Innersloth (Among Us developer) 12:17, FreezeNova unblocked GitHub Pages mirror 12:20, jamestore214 GitHub Pages site 12:18-12:20 (identified by context:
+# opened between two Among Us mirrors); GitHub Pages entries cover only these subdomains, not github.io
+.bloob.io
+.amongus-online.net
+.amongus-online.gitlab.io
+.amongusenligne.fr
+.amongus.uk
+.innersloth.com
+.freezenova-unblocked.github.io
+.jamestore214.github.io
 
 # ---------------------------------------------------------------------------
 # Games - .io multiplayer games

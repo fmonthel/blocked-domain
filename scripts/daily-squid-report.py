@@ -58,6 +58,11 @@ SECOND_LEVEL = {"co", "com", "net", "org", "gov", "gouv", "edu", "ac", "qc", "on
 GROUPS = [("browser", "Navigateurs internet", "Chrome, Edge, Firefox, Opera, Safari"),
           ("app", "Applications", "logiciels et applis qui se connectent sans navigateur"),
           ("unknown", "Source non déterminée", "trafic enregistré avant l'activation du suivi des navigateurs")]
+# Services that squid.conf allows without a login: no user name in the logs, listed once per server
+NOAUTH = ("noauth", "Services autorisés sans identifiant",
+          "Microsoft, SharePoint, GitHub, ntfy : pas de login, donc impossible de savoir quel enfant")
+SRC_COLUMN = {"browser": "Navigateur", "app": "Application", "noauth": "Appareil"}
+MAX_SUB_NAMES = 25  # subdomains listed by name only, after the detailed ones
 
 
 # Shared hosting / free-subdomain platforms: each subdomain is a different site
@@ -65,18 +70,30 @@ GROUPS = [("browser", "Navigateurs internet", "Chrome, Edge, Firefox, Opera, Saf
 SHARED_HOSTS = ("github.io", "gitlab.io", "pages.dev", "workers.dev", "netlify.app", "vercel.app",
                 "web.app", "firebaseapp.com", "glitch.me", "onrender.com", "replit.app", "repl.co",
                 "surge.sh", "neocities.org", "itch.io", "weebly.com", "wixsite.com", "blogspot.com",
-                "cloudfront.net", "herokuapp.com", "fly.dev", "deno.dev", "codeberg.page")
+                "cloudfront.net", "herokuapp.com", "fly.dev", "deno.dev", "codeberg.page",
+                "storage.googleapis.com")
+
+
+def is_shared(host):
+    return any(host == s or host.endswith("." + s) for s in SHARED_HOSTS)
 
 
 def regdomain(host):
     host = host.lower().rstrip(".")
-    for suffix in SHARED_HOSTS:
-        if host.endswith("." + suffix):
-            return re.sub(r"^www\.", "", host)
+    if is_shared(host):
+        return re.sub(r"^www\.", "", host)
+    if re.fullmatch(r"[\d.]+", host):  # IP address
+        return host
     labels = host.split(".")
     if len(labels) >= 3 and labels[-2] in SECOND_LEVEL and len(labels[-1]) == 2:
         return ".".join(labels[-3:])
     return ".".join(labels[-2:])
+
+
+def is_noise(dom):
+    # The name patterns are for ad-tech domains; on shared hosting the name is chosen by the
+    # site's author (pixel-games.github.io), so they would hide real sites
+    return dom in NOISE or (not is_shared(dom) and bool(NOISE_RX.search(dom)))
 
 
 def host_of(url):
@@ -158,8 +175,27 @@ def app_of(ua):
 
 
 def new_group():
-    return {"sites": defaultdict(lambda: [0, None, None, set()]),
+    # sites: domain -> [count, first, last, sources, {host: [count, first, last]}]
+    return {"sites": defaultdict(lambda: [0, None, None, set(), {}]),
             "blocked": defaultdict(lambda: [0, None, "", set()]), "noise": 0}
+
+
+def add_site(g, dom, host, t, label):
+    s = g["sites"][dom]
+    for c in (s, s[4].setdefault(host, [0, None, None])):
+        c[0] += 1
+        c[1] = c[1] or t
+        c[2] = t
+    if label:
+        s[3].add(label)
+
+
+def subdomains(dom, hosts):
+    """[(host, [count, first, last])], most used first; empty when only the domain itself
+    (or its www.) was visited, as there is nothing more to show."""
+    if not set(hosts) - {dom, "www." + dom}:
+        return []
+    return sorted(hosts.items(), key=lambda kv: (-kv[1][0], kv[0]))
 
 
 def collect(day, kids):
@@ -174,6 +210,7 @@ def collect(day, kids):
     data = {u: {"groups": {g: new_group() for g, _, _ in GROUPS}, "browsers": defaultdict(int),
                 "requests": 0, "ips": set(), "first": None, "last": None} for u in kids}
     unknown = defaultdict(lambda: [0, set()])
+    noauth = new_group()
     for ts, ip, status, url, user, ua in records():
         if not start <= ts < end:
             continue
@@ -182,7 +219,15 @@ def collect(day, kids):
                 unknown[user][0] += 1
                 unknown[user][1].add(ip)
             continue
-        if user not in kids:
+        if user == "-":
+            # allowed without a login; skip refusals, malformed requests and the server's own
+            if "DENIED" not in status and not url.startswith("error:") and not ip.startswith("127."):
+                host = host_of(url)
+                dom = regdomain(host)
+                if is_noise(dom):
+                    noauth["noise"] += 1
+                else:
+                    add_site(noauth, dom, host, dt.datetime.fromtimestamp(ts), ip)
             continue
         d = data[user]
         t = dt.datetime.fromtimestamp(ts)
@@ -209,16 +254,11 @@ def collect(day, kids):
                 b[3].add(label)
         elif "DENIED" in status:
             continue
-        elif dom in NOISE or NOISE_RX.search(dom):
+        elif is_noise(dom):
             g["noise"] += 1
         else:
-            s = g["sites"][dom]
-            s[0] += 1
-            s[1] = s[1] or t
-            s[2] = t
-            if label:
-                s[3].add(label)
-    return data, unknown
+            add_site(g, dom, host, t, label)
+    return data, unknown, noauth
 
 
 def hm(t):
@@ -245,11 +285,32 @@ CSS_TH = ("padding:6px 10px;text-align:left;font-size:12px;color:#6b7280;text-tr
           "letter-spacing:.04em;border-bottom:2px solid #e5e7eb;")
 
 
-def render_group(gid, title, subtitle, g, max_sites):
+CSS_SUB = "padding:3px 10px;border-bottom:1px solid #f6f7f9;font-size:12px;color:#6b7280;"
+
+
+def render_subdomains(dom, hosts, show_src, max_subs):
+    """Table rows under a site: its subdomains, so that a single one can be blocked."""
+    e = html.escape
+    subs = subdomains(dom, hosts)
+    out = []
+    for host, (n, first, last) in subs[:max_subs]:
+        out.append(f'<tr><td style="{CSS_SUB}padding-left:26px;"{" colspan=2" if show_src else ""}>&#8627; {e(host)}</td>'
+                   f'<td style="{CSS_SUB}text-align:right;">{n}</td>'
+                   f'<td style="{CSS_SUB}text-align:right;white-space:nowrap;">{hm(first)}&ndash;{hm(last)}</td></tr>')
+    rest = subs[max_subs:]
+    if rest:
+        names = ", ".join(f"{e(h)} ({c[0]})" for h, c in rest[:MAX_SUB_NAMES])
+        more = f" +{len(rest) - MAX_SUB_NAMES} autres" if len(rest) > MAX_SUB_NAMES else ""
+        out.append(f'<tr><td style="{CSS_SUB}padding-left:26px;word-break:break-word;" colspan={4 if show_src else 3}>'
+                   f'&#8627; aussi : {names}{more}</td></tr>')
+    return "".join(out)
+
+
+def render_group(gid, title, subtitle, g, max_sites, max_subs):
     e = html.escape
     sites = sorted(g["sites"].items(), key=lambda kv: -kv[1][0])
     blocked = sorted(g["blocked"].items(), key=lambda kv: -kv[1][0])
-    src_col = "Navigateur" if gid == "browser" else "Application"
+    src_col = SRC_COLUMN.get(gid, "")
     show_src = gid != "unknown"
     out = [f'<div style="margin:18px 0 0;border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px;">'
            f'<div style="font-size:15px;font-weight:600;">{e(title)}</div>'
@@ -260,11 +321,12 @@ def render_group(gid, title, subtitle, g, max_sites):
         out.append(f'<table style="width:100%;border-collapse:collapse;"><tr><th style="{CSS_TH}">Site</th>'
                    + (f'<th style="{CSS_TH}">{src_col}</th>' if show_src else "")
                    + f'<th style="{CSS_TH}text-align:right;">Nombre d’accès</th><th style="{CSS_TH}text-align:right;">Heures</th></tr>')
-        for dom, (n, first, last, src) in sites[:max_sites]:
+        for dom, (n, first, last, src, hosts) in sites[:max_sites]:
             out.append(f'<tr><td style="{CSS_TD}">{e(dom)}</td>'
                        + (f'<td style="{CSS_TD}color:#6b7280;">{e(labels(src))}</td>' if show_src else "")
                        + f'<td style="{CSS_TD}text-align:right;color:#6b7280;">{n}</td>'
                        f'<td style="{CSS_TD}text-align:right;color:#6b7280;white-space:nowrap;">{hm(first)}&ndash;{hm(last)}</td></tr>')
+            out.append(render_subdomains(dom, hosts, show_src, max_subs))
         out.append("</table>")
         if len(sites) > max_sites:
             out.append(f'<div style="font-size:12px;color:#9ca3af;margin-top:6px;">+ {len(sites) - max_sites} autres sites moins visités</div>')
@@ -272,6 +334,8 @@ def render_group(gid, title, subtitle, g, max_sites):
         out.append('<div style="font-size:13px;color:#9ca3af;">Aucun.</div>')
     if g["noise"]:
         out.append(f'<div style="font-size:12px;color:#9ca3af;margin-top:4px;">{g["noise"]} requêtes publicitaires / techniques masquées</div>')
+    if gid == "noauth":  # a blocked request always asks for the login first: listed under the kid
+        return "".join(out) + "</div>"
     # blocked
     nblocked = sum(v[0] for _, v in blocked)
     out.append(f'<div style="font-size:13px;font-weight:600;color:#b91c1c;margin:14px 0 4px;">&#10007; Sites bloqués ({len(blocked)} sites, {nblocked} tentatives)</div>')
@@ -304,7 +368,7 @@ def group_used(g):
     return g["sites"] or g["blocked"] or g["noise"]
 
 
-def render_html(day, kids, data, unknown, max_sites):
+def render_html(day, kids, data, unknown, noauth, max_sites, max_subs):
     e = html.escape
     out = [f"""<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#f3f4f6;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#111827;">
 <div style="max-width:720px;margin:0 auto;padding:24px 16px;">
@@ -337,7 +401,9 @@ def render_html(day, kids, data, unknown, max_sites):
             g = groups[gid]
             if gid == "unknown" and not group_used(g):
                 continue
-            out.append(render_group(gid, title, subtitle, g, max_sites))
+            out.append(render_group(gid, title, subtitle, g, max_sites, max_subs))
+    if group_used(noauth):
+        out.append(render_group(*NOAUTH, noauth, max_sites, max_subs))
     if unknown:
         out.append('<h3 style="font-size:14px;margin:24px 0 6px;color:#92400e;">Identifiants inconnus utilisés</h3>'
                    '<p style="font-size:13px;color:#6b7280;margin:0 0 6px;">Connexions refusées avec un nom de compte qui n\'existe pas (faute de frappe ou essai de deviner un compte).</p><ul style="margin:0;padding-left:20px;font-size:14px;">')
@@ -347,11 +413,20 @@ def render_html(day, kids, data, unknown, max_sites):
     until = f" jusqu'à {dt.datetime.now():%H:%M}" if day == dt.date.today() else ""
     out.append(f'<p style="font-size:12px;color:#9ca3af;margin-top:28px;border-top:1px solid #eef0f3;padding-top:12px;">'
                f'Proxy {e(os.uname().nodename)} &middot; journée du {day.isoformat()}{until} &middot; '
-               f'sites autorisés regroupés par domaine, publicités et services techniques masqués.</p></div></div></body></html>')
+               f'sites autorisés regroupés par domaine avec leurs sous-domaines, publicités et services techniques masqués.</p></div></div></body></html>')
     return "".join(out)
 
 
-def render_text(day, kids, data, unknown):
+def text_sites(g):
+    out = []
+    for dom, (n, first, last, src, hosts) in sorted(g["sites"].items(), key=lambda kv: -kv[1][0]):
+        out.append(f"    {dom:40} {n:5}  {hm(first)}-{hm(last)}  {labels(src)}")
+        for host, (hn, hfirst, hlast) in subdomains(dom, hosts):
+            out.append(f"      > {host:36} {hn:5}  {hm(hfirst)}-{hm(hlast)}")
+    return out
+
+
+def render_text(day, kids, data, unknown, noauth):
     out = [f"Rapport du proxy familial ({SERVER}) - {fr_date(day)}", ""]
     for user, name in kids.items():
         d = data[user]
@@ -366,12 +441,13 @@ def render_text(day, kids, data, unknown):
                 continue
             out.append(f"-- {title} --")
             out.append("  Sites autorisés (nombre d’accès) :")
-            for dom, (n, first, last, src) in sorted(g["sites"].items(), key=lambda kv: -kv[1][0]):
-                out.append(f"    {dom:40} {n:5}  {hm(first)}-{hm(last)}  {labels(src)}")
+            out += text_sites(g)
             out.append("  Sites bloqués (tentatives) :")
             for dom, (n, first, why, src) in sorted(g["blocked"].items(), key=lambda kv: -kv[1][0]):
                 out.append(f"    {dom:40} {n:5}  {why}  {labels(src)}")
         out.append("")
+    if noauth["sites"]:
+        out += [f"== {NOAUTH[1]} ({NOAUTH[2]}) ==", *text_sites(noauth), ""]
     for u, (n, ips) in unknown.items():
         out.append(f"Identifiant inconnu : {u} ({n} tentatives depuis {', '.join(sorted(ips))})")
     return "\n".join(out)
@@ -389,12 +465,13 @@ def main():
         sys.exit(f"missing {CONF}")
     kids = dict(cfg["kids"])
     day = dt.date.fromisoformat(args.date) if args.date else dt.date.today()
-    data, unknown = collect(day, kids)
+    data, unknown, noauth = collect(day, kids)
     if not any(data[u]["requests"] for u in kids) and not unknown:
         print(f"{dt.datetime.now():%F %T} no traffic on {day}, no report")
         return
     max_sites = cfg.getint("report", "max_sites", fallback=40)
-    body_html = render_html(day, kids, data, unknown, max_sites)
+    max_subs = cfg.getint("report", "max_subdomains", fallback=5)
+    body_html = render_html(day, kids, data, unknown, noauth, max_sites, max_subs)
 
     if args.preview:
         with open(args.preview, "w", encoding="utf-8") as f:
@@ -411,7 +488,7 @@ def main():
     msg["To"] = cfg["report"]["to"]
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=s["user"].split("@")[-1])
-    msg.set_content(render_text(day, kids, data, unknown))
+    msg.set_content(render_text(day, kids, data, unknown, noauth))
     msg.add_alternative(body_html, subtype="html")
     with smtplib.SMTP(s["host"], s.getint("port"), timeout=60) as smtp:
         smtp.starttls()

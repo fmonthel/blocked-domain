@@ -9,6 +9,8 @@ kid2account = Kid Two
 [report]
 to = parent1@example.com, parent2@example.com
 max_sites = 40
+# subdomains detailed under each allowed site (the next ones are listed by name only)
+max_subdomains = 5
 
 [smtp]
 # Google Workspace / Gmail SMTP (port 25 is blocked by most ISPs, 587 works).

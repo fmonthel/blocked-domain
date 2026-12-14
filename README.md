@@ -58,6 +58,10 @@ flowchart LR
 - **`blocked_domains.txt`** : la liste, rechargée toutes les heures par chaque serveur.
   Une entrée `.exemple.com` bloque le domaine et tous ses sous-domaines.
   Toute modification passe par une MR ; une fois fusionnée, les serveurs l'appliquent dans l'heure.
+  Une entrée sans point au début (`sites.google.com`) bloque seulement cet hôte : c'est le moyen de
+  garder un grand domaine (Google, Microsoft…) tout en bloquant un de ses sous-domaines.
+  Le rapport du soir détaille les sous-domaines visités sous chaque site autorisé : copier le nom voulu.
+  Les pages d'un même hôte (`exemple.com/jeux`) ne se distinguent pas en HTTPS.
 - **Mot-clé** : tout domaine contenant `jeu`, `jeux` (mais pas `jeunesse`) ou `game`.
 - **Microsoft sans identifiant** : Office, Windows Update et la connexion au compte Microsoft
   passent sans login (Office refuse l'authentification Basic du proxy). La liste de blocage

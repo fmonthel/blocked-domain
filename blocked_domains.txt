@@ -506,6 +506,8 @@ sites.google.com
 .innersloth.com
 .freezenova-unblocked.github.io
 .jamestore214.github.io
+# Clicker browser-games portal ("Fun Clicker", with an unblocked section) seen in proxy report 2026-12-13 (Timothé, 11:46-11:59, Chrome, 4 accesses, alongside construct-static.com and blocked games.construct.net attempts)
+.funclicker.com
 
 # ---------------------------------------------------------------------------
 # Games - .io multiplayer games
@@ -544,6 +546,8 @@ sites.google.com
 .yohoho.io
 # 2v2.io (build-and-shoot multiplayer .io game) seen in proxy report 2026-12-10 (Timothé, 18:29-20:50, Chrome, 30 accesses, alongside game ad networks cpmstar / venatus)
 .2v2.io
+# Squirm.io (multiplayer snake/worm .io game, with an "unblocked" page) seen in proxy report 2026-12-13 (Timothé, 11:56-11:59, Chrome, 5 accesses, right after funclicker.com)
+.squirm.io
 
 # ---------------------------------------------------------------------------
 # Games - platforms, launchers and multiplayer services

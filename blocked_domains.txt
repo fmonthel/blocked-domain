@@ -606,9 +606,7 @@ sites.google.com
 .indiedb.com
 .mod.io
 .tibia.com
-# Chess.com (online multiplayer chess platform, live games vs players and bots) and its asset CDN seen in proxy report 2026-12-14 (Antoine, 17:50-20:59, Chrome, 108 + 7 accesses)
-.chess.com
-.chesscomfiles.com
+# Chess sites (chess.com, chesscomfiles.com, lichess.org...) are intentionally allowed on parent request (2026-12-15): do not list them here.
 
 # ---------------------------------------------------------------------------
 # AI platforms (chatbots, image/video/music generators, AI companions)

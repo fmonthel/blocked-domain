@@ -287,6 +287,16 @@ youtubei.googleapis.com
 .x-vpn.com
 # X-VPN alternate domain seen in proxy report 2026-12-10 (Timothé, 20:50, Chrome, same session as blocked protonvpn.com / surfshark.com attempts), blocked on parent request
 .xvpn.io
+# X-VPN desktop app API / obfuscated bootstrap domains seen in proxy report 2026-12-14 (Antoine, 07:13 and 17:50, unnamed app, next to a blocked xvpn.io attempt)
+.tbunet.com
+.api-gogles.com
+.webfusiones.com
+.netexplores.com
+.search-apis.com
+.superapi.cz
+.embedlydesk.com
+.utell-link.com
+.get-xmore-links8.com
 .keepsolid.com
 .speedify.com
 .hoxx.com
@@ -596,6 +606,9 @@ sites.google.com
 .indiedb.com
 .mod.io
 .tibia.com
+# Chess.com (online multiplayer chess platform, live games vs players and bots) and its asset CDN seen in proxy report 2026-12-14 (Antoine, 17:50-20:59, Chrome, 108 + 7 accesses)
+.chess.com
+.chesscomfiles.com
 
 # ---------------------------------------------------------------------------
 # AI platforms (chatbots, image/video/music generators, AI companions)
@@ -713,6 +726,11 @@ copilot.cloud.microsoft
 .z3d9.com
 .nerdtown.cc
 .cloudnestra.uk
+# Unidentified domains seen in proxy report 2026-12-14 (Antoine, during the X-VPN app sessions at 07:13 and 17:50), blocked as suspected bypass:
+# tasknivol.com 07:13 (unnamed app, alongside the X-VPN API domains), mivarquen.xyz 17:51-20:41 and fleskoran.xyz 17:54-20:33 (Chrome, probable ad redirects)
+.tasknivol.com
+.mivarquen.xyz
+.fleskoran.xyz
 
 # ---------------------------------------------------------------------------
 # Gambling - whole top-level domains

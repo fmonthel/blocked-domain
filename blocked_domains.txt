@@ -297,6 +297,8 @@ youtubei.googleapis.com
 .embedlydesk.com
 .utell-link.com
 .get-xmore-links8.com
+# X-VPN bootstrap domain (sibling of get-xmore-links8.com) seen in proxy report 2026-12-15 (Antoine, 07:06-19:24, unnamed app, 3 accesses, alongside blocked xvpn.io / X-VPN API attempts)
+.get-xmore-link3s.com
 .keepsolid.com
 .speedify.com
 .hoxx.com

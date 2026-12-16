@@ -10,7 +10,7 @@ Modifier [`videotheque/chaines.conf`](../videotheque/chaines.conf) par pull requ
 ex. `https://www.youtube.com/@YMONKA`). Après fusion :
 - la synchro (15 min) installe la nouvelle liste sur nicomaque ;
 - la nuit suivante (01:30), `vt-sync.py` commence à copier la chaîne, des vidéos les plus récentes aux plus
-  anciennes, avec un budget par nuit (150 vidéos par défaut) : une grosse chaîne met donc quelques nuits ;
+  anciennes, avec un budget par nuit (40 vidéos par défaut) : une grosse chaîne met donc plusieurs semaines ;
 - ensuite, chaque nuit, seulement les nouvelles vidéos (et le dimanche une repasse complète).
 
 Une chaîne retirée disparaît du site ; ses fichiers restent sur le serveur (suppression à la demande).
@@ -110,8 +110,20 @@ Réglages propres au serveur (facultatif) : `/etc/videotheque/local.conf`, secti
 ## Quand YouTube casse yt-dlp
 
 yt-dlp est mis à jour chaque lundi (`pip install -U "yt-dlp[default]"`). Si `status.json` signale une erreur
-(« Sign in to confirm », 429, défi JavaScript), la supervision envoie une alerte ; mettre à jour yt-dlp à la main
-et relancer une synchro limitée. yt-dlp utilise QuickJS-NG comme moteur JavaScript (nicomaque est en i686 :
+(défi JavaScript, format indisponible, refus répétés), la supervision envoie une alerte ; mettre à jour yt-dlp à la
+main et relancer une synchro limitée. yt-dlp utilise QuickJS-NG comme moteur JavaScript (nicomaque est en i686 :
 pas de deno ni de node ≥ 22).
+
+### Refus de YouTube (« Sign in to confirm you're not a bot », 429)
+
+Souvent passagers : la même vidéo peut être refusée puis acceptée quelques minutes plus tard. `vt-sync.py` :
+- retente les vidéos refusées en fin de nuit (2 essais, après 10 à 15 min de pause, 10 vidéos au plus en plus
+  du budget), puis les nuits suivantes (liste `refused` de `state.json`) ;
+- arrête tout pour la nuit après 3 vidéos refusées de suite ;
+- ne marque jamais une chaîne « complète » après un refus : le rattrapage continue la nuit suivante ;
+- ne signale une erreur que si la même vidéo est refusée 3 nuits, ou si la nuit est arrêtée sans aucune copie.
+
+Si l'alerte persiste : baisser `max_par_nuit` et attendre quelques jours. Pas de cookies d'un compte Google :
+ils expirent, et le compte pourrait être suspendu.
 
 Usage strictement familial et privé : les vidéos ne sont pas redistribuées ; l'adresse n'est pas publiée.

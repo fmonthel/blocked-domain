@@ -16,15 +16,20 @@ Ensuite : reconstruit library.json (lu par le site) et status.json (lu par la su
 720p max, H.264 + AAC en mp4 : simple remux, aucun réencodage (le Celeron ne suivrait pas).
 Pause de 15 à 45 s entre deux vidéos et budget par nuit pour ne pas se faire bloquer par YouTube.
 
+Refus de YouTube (« Sign in to confirm you're not a bot », 429) : souvent passagers. Les vidéos refusées
+sont retentées en fin de nuit (2 essais, après 10 à 15 min de pause), puis les nuits suivantes. Après
+3 vidéos refusées de suite, on arrête tout pour la nuit. Alerte seulement si une vidéo est refusée
+3 nuits, ou si la nuit est arrêtée sans aucune vidéo copiée.
+
 Réglages locaux facultatifs : /etc/videotheque/local.conf
     [vt]
-    max_par_nuit = 150
+    max_par_nuit = 40
     duree_max_heures = 5
     hauteur_max = 720
 
 Usage : vt-sync.py [--index-only] [--max N] [--conf FICHIER]
 """
-import configparser, datetime as dt, fcntl, glob, json, os, re, subprocess, sys, time, urllib.request
+import configparser, datetime as dt, fcntl, glob, json, os, random, re, subprocess, sys, time, urllib.request
 
 BASE = "/srv/videotheque"
 MEDIA = f"{BASE}/media"
@@ -40,6 +45,16 @@ QJS = "/usr/local/bin/qjs"
 NEW_PER_CHANNEL = 30           # passe nouveautés : au plus N vidéos par chaîne et par nuit
 DESC_MAX = 1500                # description gardée dans library.json
 THUMBS_PER_NIGHT = 600         # miniatures du catalogue (mode demand) copiées par nuit au plus
+REFUSALS_STOP = 3              # vidéos refusées de suite par YouTube avant d'arrêter la nuit
+RETRY_ROUNDS = 2               # nouveaux essais des vidéos refusées, en fin de nuit
+RETRY_WAIT = (600, 900)        # pause (s) avant un nouvel essai
+RETRY_MAX = 10                 # vidéos retentées par nuit au plus (en plus du budget)
+NIGHTS_ALERT = 3               # alerte quand la même vidéo est refusée pendant N nuits
+
+# Refus passagers. « Sign in to confirm your age » n'en est pas un : définitif, ignoré comme « members-only ».
+REFUSED = re.compile(r"ERROR: .*(confirm you.{1,3}re not a bot|HTTP Error 429)")
+BROKEN = re.compile(r"n challenge solving failed|Requested format is not available")
+VIDEO_ID = re.compile(r"ERROR: \[youtube\] ([A-Za-z0-9_-]{11}): ")
 
 
 def log(msg):
@@ -51,7 +66,7 @@ def settings():
     c.read(LOCAL_CONF)
     s = c["vt"] if c.has_section("vt") else {}
     get = lambda k, d: int(s.get(k, d)) if s else d
-    return {"max": get("max_par_nuit", 150), "hours": get("duree_max_heures", 5), "height": get("hauteur_max", 720)}
+    return {"max": get("max_par_nuit", 40), "hours": get("duree_max_heures", 5), "height": get("hauteur_max", 720)}
 
 
 def read_channels(path):
@@ -88,12 +103,35 @@ def save_json(path, data, compact=False):
     os.replace(tmp, path)
 
 
-def archive_count():
+def archived():
+    """Identifiants des vidéos déjà copiées."""
     try:
         with open(ARCHIVE) as f:
-            return sum(1 for _ in f)
+            return {l.split()[-1] for l in f if l.strip()}
     except OSError:
-        return 0
+        return set()
+
+
+class Night:
+    """Refus de YouTube pendant la nuit, toutes chaînes confondues."""
+    def __init__(self):
+        self.refused = {}      # id de vidéo -> message d'erreur
+        self.row = set()       # vidéos refusées depuis le dernier téléchargement réussi
+        self.blocked = False   # on ne demande plus rien à YouTube cette nuit
+        self.error = ""        # dernier refus
+
+    def success(self):
+        self.row.clear()
+
+    def refusal(self, line):
+        self.error = line.strip()[:200]
+        m = VIDEO_ID.search(line)
+        if m:
+            self.refused[m.group(1)] = self.error
+            self.row.add(m.group(1))
+        # refus sans vidéo = liste de la chaîne refusée : inutile d'insister
+        if not m or len(self.row) >= REFUSALS_STOP:
+            self.blocked = True
 
 
 def ytdlp_base():
@@ -140,9 +178,10 @@ def channel_info(url, chs):
     return info
 
 
-def download(url, max_dl, deadline, break_on_existing, height, items=None):
-    """Lance yt-dlp sur l'onglet Vidéos. Retourne (nouvelles vidéos, terminé, erreur fatale)."""
-    if max_dl <= 0 or time.time() >= deadline:
+def download(url, max_dl, deadline, break_on_existing, height, night, items=None):
+    """Lance yt-dlp sur l'URL (onglet Vidéos ou vidéo). Retourne (nouvelles vidéos, terminé, erreur fatale).
+    Les refus de YouTube ne sont pas des erreurs fatales : ils sont notés dans `night`."""
+    if max_dl <= 0 or time.time() >= deadline or night.blocked:
         return 0, False, None
     fmt = (f"bv*[height<={height}][vcodec^=avc1]+ba[ext=m4a]/"
            f"b[height<={height}][ext=mp4]/bv*[height<={height}]+ba/b[height<={height}]")
@@ -160,16 +199,26 @@ def download(url, max_dl, deadline, break_on_existing, height, items=None):
         cmd.append("--break-on-existing")
     if items:
         cmd += ["--playlist-items", items]
-    cmd.append(url + "/videos")
-    before = archive_count()
-    tail, fatal = [], None
+    cmd.append(url)
+    before = len(archived())
+    refused, broken, fatal = False, None, None
     try:
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for line in p.stdout:
             line = line.rstrip()
             if "[download] Destination" in line or "ERROR" in line or "WARNING" in line[:9]:
                 log("  " + line[:300])
-            tail = (tail + [line])[-40:]
+            if "[download] Destination" in line:
+                night.success()
+            elif REFUSED.search(line):
+                refused = True
+                night.refusal(line)
+            elif BROKEN.search(line):
+                broken = line.strip()[:300]
+            if night.blocked:
+                p.terminate()
+                log("  YouTube refuse les téléchargements, arrêt pour cette nuit")
+                break
             if time.time() > deadline:
                 p.terminate()
                 log("  durée max atteinte, arrêt")
@@ -178,13 +227,58 @@ def download(url, max_dl, deadline, break_on_existing, height, items=None):
     except subprocess.TimeoutExpired:
         p.kill()
         rc = -9
-    new = archive_count() - before
-    text = "\n".join(tail)
-    if re.search(r"Sign in to confirm|HTTP Error 429|n challenge solving failed|Requested format is not available", text) and new == 0:
-        fatal = next((l for l in reversed(tail) if "ERROR" in l), "YouTube a refusé les téléchargements")[:300]
+    new = len(archived()) - before
+    if broken and new == 0:
+        fatal = broken
     # 101 = --max-downloads atteint (il reste des vidéos) ; 0/1 = liste parcourue jusqu'au bout
-    finished = rc in (0, 1) and new < max_dl and time.time() < deadline
+    finished = rc in (0, 1) and new < max_dl and time.time() < deadline and not refused
     return new, finished, fatal
+
+
+def retry_refused(known, night, deadline, height):
+    """Nouveaux essais, une vidéo à la fois : refusées cette nuit, ou les nuits d'avant (`known`, que la
+    passe « nouveautés » ne revoit pas si une vidéo plus récente a été copiée). Retourne le nombre copié."""
+    have = archived()
+    todo = [v for v in dict.fromkeys([*night.refused, *known]) if v not in have][:RETRY_MAX]
+    total = 0
+    for n in range(RETRY_ROUNDS):
+        if not todo or night.blocked:
+            break
+        if night.refused:
+            wait = random.uniform(*RETRY_WAIT)
+            if time.time() + wait >= deadline:
+                break
+            log(f"pause de {wait / 60:.0f} min avant de retenter {len(todo)} vidéo(s) refusée(s)")
+            time.sleep(wait)
+        log(f"nouvel essai {n + 1}/{RETRY_ROUNDS} : {' '.join(todo)}")
+        left = []
+        for i, vid in enumerate(todo):
+            if i and not night.blocked:
+                time.sleep(random.uniform(15, 45))
+            if night.blocked or time.time() >= deadline:
+                break
+            night.refused.pop(vid, None)
+            new, _, fatal = download(f"https://www.youtube.com/watch?v={vid}", 1, deadline, False, height, night)
+            total += new
+            if vid in night.refused:
+                left.append(vid)
+            elif not fatal:
+                known.pop(vid, None)   # copiée, ou définitivement indisponible
+        todo = left
+    return total
+
+
+def update_refused(known, night, today):
+    """Met à jour les vidéos refusées gardées d'une nuit à l'autre : {id: {nights, last, error}}."""
+    have = archived()
+    for vid, err in night.refused.items():
+        e = known.setdefault(vid, {"nights": 0, "last": ""})
+        if e["last"] != today:         # plusieurs synchros le même jour = une seule nuit
+            e["nights"] += 1
+            e["last"] = today
+        e["error"] = err
+    for vid in [v for v in known if v in have]:
+        del known[vid]
 
 
 # ---------------------------------------------------------------- mode « demand »
@@ -361,12 +455,14 @@ def main():
     state = load_json(STATE, {"channels": {}})
     chs = state.setdefault("channels", {})
     status = {"start": dt.datetime.now().isoformat(timespec="seconds"), "ok": True, "new": 0,
-              "expired": 0, "errors": []}
+              "expired": 0, "refused": 0, "stopped": False, "errors": []}
     name = lambda c: chs.get(c["url"], {}).get("name", c["url"])
 
     if "--index-only" not in sys.argv:
         deadline = time.time() + cfg["hours"] * 3600
         budget = cfg["max"]
+        night = Night()
+        refused = state.setdefault("refused", {})
         log(f"début : {len(full)} chaîne(s) complète(s), {len(demand)} à la demande, budget {budget} vidéos, "
             f"{cfg['hours']} h max, {cfg['height']}p")
         for c in channels:
@@ -376,6 +472,8 @@ def main():
         # mode demand : catalogue + `keep` plus récentes + ménage
         seen = views_from_nginx(state) if demand else {}
         for c in demand:
+            if night.blocked:
+                break
             cid = chs[c["url"]].get("id")
             if not cid:
                 continue
@@ -385,8 +483,8 @@ def main():
             except Exception as e:
                 status["errors"].append(f"{name(c)}: catalogue: {e}"[:300])
                 continue
-            new, _, fatal = download(c["url"], min(budget, c["keep"]), deadline, False, cfg["height"],
-                                     items=f"1:{c['keep']}")
+            new, _, fatal = download(c["url"] + "/videos", min(budget, c["keep"]), deadline, False,
+                                     cfg["height"], night, items=f"1:{c['keep']}")
             budget -= new
             status["new"] += new
             if fatal:
@@ -399,10 +497,11 @@ def main():
 
         # mode complet 1) nouveautés
         for c in full:
-            if budget <= 0:
+            if budget <= 0 or night.blocked:
                 break
             log(f"nouveautés : {name(c)}")
-            new, _, fatal = download(c["url"], min(budget, NEW_PER_CHANNEL), deadline, True, cfg["height"])
+            new, _, fatal = download(c["url"] + "/videos", min(budget, NEW_PER_CHANNEL), deadline, True,
+                                     cfg["height"], night)
             budget -= new
             status["new"] += new
             if fatal:
@@ -412,19 +511,31 @@ def main():
         sunday = dt.date.today().weekday() == 6
         todo = [c for c in full if sunday or not chs[c["url"]].get("complete")]
         for i, c in enumerate(todo):
-            if budget <= 0 or time.time() >= deadline:
+            if budget <= 0 or time.time() >= deadline or night.blocked:
                 break
             share = max(1, budget // (len(todo) - i))
             log(f"rattrapage : {name(c)} (jusqu'à {share})")
-            new, finished, fatal = download(c["url"], share, deadline, False, cfg["height"])
+            new, finished, fatal = download(c["url"] + "/videos", share, deadline, False, cfg["height"], night)
             budget -= new
             status["new"] += new
-            if finished and not fatal:
-                if not chs[c["url"]].get("complete"):
-                    log(f"  chaîne complète : {name(c)}")
-                chs[c["url"]]["complete"] = True
+            done = finished and not fatal
+            if done and not chs[c["url"]].get("complete"):
+                log(f"  chaîne complète : {name(c)}")
+            elif not done and chs[c["url"]].get("complete"):
+                log(f"  chaîne à compléter : {name(c)}")
+            chs[c["url"]]["complete"] = done   # sinon, le rattrapage continue la nuit suivante
             if fatal:
                 status["errors"].append(f"{name(c)}: {fatal}")
+
+        # 3) vidéos refusées par YouTube : nouveaux essais, puis alerte si ça dure
+        status["new"] += retry_refused(refused, night, deadline, cfg["height"])
+        update_refused(refused, night, status["start"][:10])
+        status["refused"], status["stopped"] = len(refused), night.blocked
+        if night.blocked and status["new"] == 0:
+            status["errors"].append(f"YouTube refuse tout, aucune vidéo copiée: {night.error}")
+        for vid, e in refused.items():
+            if e["nights"] >= NIGHTS_ALERT:
+                status["errors"].append(f"{vid} refusée {e['nights']} nuits: {e['error']}")
         save_json(STATE, state)
 
     out_ch, videos = build_library(chs, channels)
@@ -434,6 +545,7 @@ def main():
                                             "complete": c["complete"]} for c in out_ch}})
     save_json(STATUS, status)
     log(f"fin : {status['new']} nouvelle(s) vidéo(s), {status['expired']} effacée(s), {len(videos)} au catalogue, "
+        f"{status['refused']} refusée(s) à retenter, "
         f"{'OK' if status['ok'] else 'ERREURS: ' + ' | '.join(status['errors'])}")
     return 0 if status["ok"] else 1
 

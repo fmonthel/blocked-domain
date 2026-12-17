@@ -299,6 +299,8 @@ youtubei.googleapis.com
 .get-xmore-links8.com
 # X-VPN bootstrap domain (sibling of get-xmore-links8.com) seen in proxy report 2026-12-15 (Antoine, 07:06-19:24, unnamed app, 3 accesses, alongside blocked xvpn.io / X-VPN API attempts)
 .get-xmore-link3s.com
+# X-VPN API domain (listed in hagezi/dns-blocklists issue 8758) seen in proxy report 2026-12-16 (Antoine, 00:11-20:36, unnamed app, 58 accesses, alongside blocked xvpn.io / X-VPN API attempts)
+.zqe2jx2q9a.com
 .keepsolid.com
 .speedify.com
 .hoxx.com

@@ -562,6 +562,9 @@ sites.google.com
 .2v2.io
 # Squirm.io (multiplayer snake/worm .io game, with an "unblocked" page) seen in proxy report 2026-12-13 (Timothé, 11:56-11:59, Chrome, 5 accesses, right after funclicker.com)
 .squirm.io
+# 2v2.io mirror and "Undead Corridor" browser-games site (also hosts a 2v2.io copy) seen in proxy report 2026-12-17 (Timothé, 17:16, Chrome, 1 and 3 accesses, amid ~7700 blocked 2v2.io attempts)
+.2v2io.io
+.undeadcorridor.io
 
 # ---------------------------------------------------------------------------
 # Games - platforms, launchers and multiplayer services

@@ -63,6 +63,9 @@ flowchart LR
   Le rapport du soir détaille les sous-domaines visités sous chaque site autorisé : copier le nom voulu.
   Les pages d'un même hôte (`exemple.com/jeux`) ne se distinguent pas en HTTPS.
 - **Mot-clé** : tout domaine contenant `jeu`, `jeux` (mais pas `jeunesse`) ou `game`.
+- **Adresse IP au lieu d'un nom** (`https://1.2.3.4`) : bloquée. Les applis VPN (X-VPN…) se rabattent
+  sur des adresses de serveurs intégrées quand leurs domaines sont bloqués. Les adresses privées
+  (routeur, imprimante : `192.168.…`, `10.…`) restent permises. Le rapport du soir montre ces tentatives.
 - **Microsoft sans identifiant** : Office, Windows Update et la connexion au compte Microsoft
   passent sans login (Office refuse l'authentification Basic du proxy). La liste de blocage
   s'applique quand même (Copilot reste bloqué) et le Microsoft Store demande toujours le login.

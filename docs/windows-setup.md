@@ -18,8 +18,8 @@ Les règles sont testées dans cet ordre : la première qui correspond s'appliqu
 
 ```powershell
 $d = "$env:LOCALAPPDATA\ProxySwitch"
-Invoke-WebRequest -UseBasicParsing -OutFile "$d\Switch-Proxy.ps1" `
-    -Uri 'https://raw.githubusercontent.com/fmonthel/blocked-domain/refs/heads/main/Switch-Proxy.ps1'
+Invoke-WebRequest -UseBasicParsing -Headers @{ Accept = 'application/vnd.github.raw' } -OutFile "$d\Switch-Proxy.ps1" `
+    -Uri 'https://api.github.com/repos/fmonthel/blocked-domain/contents/Switch-Proxy.ps1?ref=main'
 Stop-ScheduledTask  -TaskName ProxyWatchdog
 Start-ScheduledTask -TaskName ProxySwitch
 Start-ScheduledTask -TaskName ProxyWatchdog
@@ -28,6 +28,9 @@ powershell -ExecutionPolicy Bypass -File "$d\Switch-Proxy.ps1" -Test
 
 La dernière ligne doit afficher `OK` et une notification doit arriver sur le téléphone. Puis faire le
 [test complet](#4-tester-les-alertes). Si une tâche n'existe pas, suivre l'installation ci-dessous.
+
+> [!NOTE]
+> Téléchargement par `api.github.com`, que le proxy laisse passer sans identifiant (pas `raw.githubusercontent.com`).
 
 Première installation : étapes 1 à 4, aussi dans la session de l'enfant.
 
@@ -48,11 +51,12 @@ Télécharger le script depuis ce dépôt dans `%LOCALAPPDATA%\ProxySwitch\` :
 
 ```powershell
 New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\ProxySwitch" | Out-Null
-Invoke-WebRequest -UseBasicParsing `
-    -Uri 'https://raw.githubusercontent.com/fmonthel/blocked-domain/refs/heads/main/Switch-Proxy.ps1' `
+Invoke-WebRequest -UseBasicParsing -Headers @{ Accept = 'application/vnd.github.raw' } `
+    -Uri 'https://api.github.com/repos/fmonthel/blocked-domain/contents/Switch-Proxy.ps1?ref=main' `
     -OutFile "$env:LOCALAPPDATA\ProxySwitch\Switch-Proxy.ps1"
 
 # Topic ntfy pour les alertes (gardé en local, jamais dans le dépôt)
+# Remplacer <ton-topic> par le vrai nom avant de coller !
 Set-Content "$env:LOCALAPPDATA\ProxySwitch\ntfy-topic.txt" '<ton-topic>'
 ```
 
@@ -146,8 +150,8 @@ Depuis le compte **administrateur** du parent, dans un PowerShell administrateur
 ```powershell
 Get-LocalUser    # noms des comptes
 $f = "$env:TEMP\Kids-Firewall.ps1"
-Invoke-WebRequest -UseBasicParsing -OutFile $f `
-    -Uri 'https://raw.githubusercontent.com/fmonthel/blocked-domain/refs/heads/main/Kids-Firewall.ps1'
+Invoke-WebRequest -UseBasicParsing -Headers @{ Accept = 'application/vnd.github.raw' } -OutFile $f `
+    -Uri 'https://api.github.com/repos/fmonthel/blocked-domain/contents/Kids-Firewall.ps1?ref=main'
 powershell -ExecutionPolicy Bypass -Command "& '$f' -Install -Account '<compte>'"
 ```
 

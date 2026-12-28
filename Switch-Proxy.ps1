@@ -248,6 +248,18 @@ function Repair-Tache($Nom) {
     }
 }
 
+# Démarre la surveillance si elle ne tourne pas : par sa tâche, sinon directement.
+# Sans risque de doublon : une seconde surveillance s'arrête d'elle-même (verrou dans le mode -Check).
+function Start-Surveillance {
+    if ("$((Get-ScheduledTask -TaskName 'ProxyWatchdog' -ErrorAction SilentlyContinue).State)" -eq 'Running') { return }
+    Start-ScheduledTask -TaskName 'ProxyWatchdog' -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 5
+    if ("$((Get-ScheduledTask -TaskName 'ProxyWatchdog' -ErrorAction SilentlyContinue).State)" -eq 'Running') { return }
+    Write-Log 'Tâche ProxyWatchdog non démarrée, surveillance lancée directement'
+    Start-Process powershell.exe -WindowStyle Hidden `
+        -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -Check"
+}
+
 # Applis ou cartes réseau VPN actives (nom de l'appli, titre de fenêtre, carte virtuelle)
 function Get-Vpn {
     $ignorer = '^(chrome|msedge|firefox|opera|brave|explorer|winword|excel|powerpnt|onenote|notepad|powershell.*|pwsh|code|WindowsTerminal)$'
@@ -263,8 +275,15 @@ function Get-Vpn {
 # --- Mode surveillance -------------------------------------------------------
 if ($Check) {
     # Une seule surveillance à la fois
-    $verrou = New-Object Threading.Mutex($false, 'Local\ProxyWatchdog')
-    try { if (-not $verrou.WaitOne(0)) { return } } catch [Threading.AbandonedMutexException] { }
+    try {
+        $verrou = New-Object Threading.Mutex($false, 'Local\ProxyWatchdog')
+        if (-not $verrou.WaitOne(0)) { return }
+    } catch {
+        # verrou abandonné (surveillance tuée) : on le reprend ; sinon il appartient à une surveillance
+        # lancée en administrateur : elle tourne déjà
+        if ("$($_.Exception.GetBaseException().GetType().Name)" -ne 'AbandonedMutexException') { return }
+    }
+    Write-Log 'Surveillance démarrée'
 
     $version = (Get-Item $PSCommandPath).LastWriteTimeUtc
     $vus     = @{}      # problèmes déjà signalés (une alerte par apparition)
@@ -332,4 +351,5 @@ $pb = Repair-Tache 'ProxyWatchdog'
 if ($pb) { Send-Alerte $pb }
 Send-EnAttente
 Update-SiBesoin
+Start-Surveillance   # à l'ouverture de session et à chaque connexion réseau
 # FIN

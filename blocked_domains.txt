@@ -367,6 +367,18 @@ youtubei.googleapis.com
 play.google.com
 chromewebstore.google.com
 addons.mozilla.org
+# Microsoft Store: catalog, web store (.exe installers) and winget, blocked on parent request 2026-12-28
+# (X-VPN probably installed from it). Store apps can no longer be installed or updated; Windows Update
+# (*.windowsupdate.com, *.delivery.mp.microsoft.com), Office and sign-in use other hosts and still work.
+displaycatalog.mp.microsoft.com
+.dsx.mp.microsoft.com
+purchase.mp.microsoft.com
+storeedge.microsoft.com
+store.microsoft.com
+apps.microsoft.com
+get.microsoft.com
+.winget.microsoft.com
+.microsoftstore.com
 # Third-party Android app store (APK downloads, mostly games; bypasses the blocked Play Store) seen in proxy report 2026-11-28 (Antoine, 10:24-10:31, Chrome, 32 accesses, amid Drive Mad mirror attempts)
 .aptoide.com
 

@@ -72,7 +72,7 @@ flowchart LR
   (routeur, imprimante : `192.168.…`, `10.…`) restent permises. Le rapport du soir montre ces tentatives.
 - **Microsoft sans identifiant** : Office, Windows Update et la connexion au compte Microsoft
   passent sans login (Office refuse l'authentification Basic du proxy). La liste de blocage
-  s'applique quand même (Copilot reste bloqué) et le Microsoft Store demande toujours le login.
+  s'applique quand même : Copilot et le Microsoft Store (installation et mise à jour des applis) restent bloqués.
 - **Page de blocage** « Homework time! » (en anglais) pour les sites en `http://`.
   Pour les sites en `https://`, le navigateur affiche sa propre page d'erreur
   (un navigateur n'affiche jamais une page envoyée par un proxy pour un site HTTPS).

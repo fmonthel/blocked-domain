@@ -2,9 +2,10 @@
 #   Switch-Proxy.ps1          -> applique le proxy du réseau actuel (tâche ProxySwitch)
 #   Switch-Proxy.ps1 -Check   -> surveille en continu et alerte les parents (tâche ProxyWatchdog, relancée
 #                                toutes les 5 min si elle a été arrêtée) : proxy modifié, tâche désactivée, VPN
+#   Switch-Proxy.ps1 -Update  -> installe tout de suite la dernière version de GitHub (sinon : automatique, toutes les heures)
 #   Switch-Proxy.ps1 -Test    -> envoie une alerte de test et affiche le résultat
 # N'utilise pas netsh : fonctionne sans la localisation et sans droits admin
-param([switch]$Check, [switch]$Test)
+param([switch]$Check, [switch]$Test, [switch]$Update)
 
 $ProxyDefaut = 'nk-h2k4g2.flox-arts.net:8443'
 $ProxyFlox   = '192.168.18.245:3128'
@@ -14,6 +15,9 @@ $Log         = Join-Path $PSScriptRoot 'switch-proxy.log'
 $Etat        = Join-Path $PSScriptRoot 'expected.json'
 $NtfyFile    = Join-Path $PSScriptRoot 'ntfy-topic.txt'   # topic ntfy, hors du dépôt
 $Attente     = Join-Path $PSScriptRoot 'alertes-en-attente.txt'   # alertes pas encore envoyées
+$MajFile     = Join-Path $PSScriptRoot 'derniere-maj.txt'         # dernière vérification de version réussie
+# api.github.com : le proxy le laisse passer sans identifiant (pas raw.githubusercontent.com)
+$MajUrl      = 'https://api.github.com/repos/fmonthel/blocked-domain/contents/Switch-Proxy.ps1?ref=main'
 $JourFile    = Join-Path $PSScriptRoot 'dernier-jour.txt'         # date du dernier message « surveillance active »
 
 function Write-Log($Message) {
@@ -100,6 +104,66 @@ function Send-EnAttente {
     if (-not (Test-Path $Attente)) { return }
     $texte = (Get-Content $Attente -Encoding UTF8 | Select-Object -Last 20) -join "`n"
     if (-not $texte -or (Send-Ntfy "Alertes en retard :`n$texte" 'high')) { Remove-Item $Attente }
+}
+
+# Télécharge un fichier (octets) : en direct, sinon par le proxy sans identifiant. $null si échec.
+function Get-Fichier($Url) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    foreach ($via in '', $ProxyDefaut, $ProxyFlox) {
+        try {
+            $req = [Net.WebRequest]::Create($Url)
+            $req.Timeout   = 8000
+            $req.UserAgent = 'ProxySwitch'
+            $req.Accept    = 'application/vnd.github.raw'
+            $req.Proxy     = if ($via) { New-Object Net.WebProxy("http://$via") } else { $null }
+            $rep = $req.GetResponse()
+            $mem = New-Object IO.MemoryStream
+            $rep.GetResponseStream().CopyTo($mem); $rep.Close()
+            return , $mem.ToArray()
+        } catch { $erreur = $_.Exception.Message }
+    }
+    Write-Log "Mise à jour impossible : $erreur"
+    return $null
+}
+
+# Installe la version de GitHub si elle est différente et valide. Renvoie : 'maj', 'ajour' ou 'echec'.
+function Update-Script {
+    $neuf = Get-Fichier $MajUrl
+    if (-not $neuf) { return 'echec' }
+    if ([Convert]::ToBase64String($neuf) -eq [Convert]::ToBase64String([IO.File]::ReadAllBytes($PSCommandPath))) {
+        Set-Content $MajFile (Get-Date -Format 's')
+        return 'ajour'
+    }
+    # Refuser un fichier tronqué, une page d'erreur ou un script qui ne se lit pas
+    $texte = [Text.Encoding]::UTF8.GetString($neuf).TrimStart([char]0xFEFF)
+    $jetons = $null; $fautes = $null
+    [Management.Automation.Language.Parser]::ParseInput($texte, [ref]$jetons, [ref]$fautes) | Out-Null
+    if ($fautes.Count -gt 0 -or $texte -notmatch 'function Update-Script' -or $texte -notmatch '# FIN\s*$') {
+        Write-Log 'Mise à jour refusée : fichier reçu invalide'
+        return 'echec'
+    }
+    Copy-Item $PSCommandPath "$PSCommandPath.prev" -Force
+    [IO.File]::WriteAllBytes("$PSCommandPath.new", $neuf)
+    Move-Item "$PSCommandPath.new" $PSCommandPath -Force
+    Set-Content $MajFile (Get-Date -Format 's')
+    Write-Log 'Script mis à jour depuis GitHub'
+    Send-Ntfy "Script mis à jour ($env:USERNAME)." 'low' | Out-Null
+    return 'maj'
+}
+
+# Une vérification par heure au plus
+function Update-SiBesoin {
+    if ((Test-Path $MajFile) -and (Get-Item $MajFile).LastWriteTime -gt (Get-Date).AddHours(-1)) { return }
+    Update-Script | Out-Null
+}
+
+if ($Update) {
+    switch (Update-Script) {
+        'maj'   { 'OK : nouvelle version installée (la surveillance redémarre dans les 5 minutes).' }
+        'ajour' { 'OK : déjà à jour.' }
+        default { 'ECHEC : voir switch-proxy.log.' }
+    }
+    return
 }
 
 if ($Test) {
@@ -247,6 +311,9 @@ if ($Check) {
                     if (Send-Ntfy "Surveillance active ($env:USERNAME)." 'low') { Set-Content $JourFile $jour }
                 }
             }
+
+            # 4) Toutes les 10 minutes : nouvelle version ? (téléchargement une fois par heure)
+            if ($tour % 60 -eq 0) { Update-SiBesoin }
         } catch {
             Write-Log "Erreur surveillance : $($_.Exception.Message)"
         }
@@ -264,3 +331,5 @@ Set-ProxySelonReseau
 $pb = Repair-Tache 'ProxyWatchdog'
 if ($pb) { Send-Alerte $pb }
 Send-EnAttente
+Update-SiBesoin
+# FIN

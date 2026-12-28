@@ -101,10 +101,10 @@ def host_of(url):
     return re.split(r"[:/]", h, 1)[0].lower()
 
 
-def load_regex():
+def load_regex(acl):
     try:
         for line in open(SQUID_CONF):
-            m = re.match(r"acl\s+game_words\s+dstdom_regex\s+-i\s+(\S+)", line)
+            m = re.match(rf"acl\s+{acl}\s+dstdom_regex\s+-i\s+(\S+)", line)
             if m:
                 return re.compile(m.group(1), re.I)
     except OSError:
@@ -206,7 +206,8 @@ def collect(day, kids):
         known = {l.split(":", 1)[0] for l in open(PASSWD) if ":" in l}
     except OSError:
         pass
-    game_rx = load_regex()
+    game_rx = load_regex("game_words")
+    vpn_rx = load_regex("vpn_words")
     data = {u: {"groups": {g: new_group() for g, _, _ in GROUPS}, "browsers": defaultdict(int),
                 "requests": 0, "ips": set(), "first": None, "last": None} for u in kids}
     unknown = defaultdict(lambda: [0, set()])
@@ -249,7 +250,8 @@ def collect(day, kids):
             b = g["blocked"][re.sub(r"^www\.", "", host)]
             b[0] += 1
             b[1] = b[1] or t
-            b[2] = "mot-clé jeu/game" if game_rx and game_rx.search(host) else "liste"
+            b[2] = ("mot-clé jeu/game" if game_rx and game_rx.search(host)
+                    else "mot-clé vpn" if vpn_rx and vpn_rx.search(host) else "liste")
             if label:
                 b[3].add(label)
         elif "DENIED" in status:

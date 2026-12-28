@@ -116,6 +116,7 @@ cat /root/squid/.deployed-commit             # commit en place
 | [`bind/named.conf.options`](bind/named.conf.options) | DNS des clients VPN (requêtes amont en TCP) | `/etc/bind/` |
 | [`wireguard/wg0.conf.example`](wireguard/wg0.conf.example) | VPN (sans les clés) | `/etc/wireguard/wg0.conf` |
 | [`system/`](system/) | IPv6 désactivé, `resolv.conf` | `/etc/sysctl.d/`, `/etc/` |
+| [`Kids-Firewall.ps1`](Kids-Firewall.ps1) | pare-feu des PC : bloque le contournement du proxy, sauf sur WCDM | `C:\Program Files\KidsFirewall\` |
 | [`Switch-Proxy.ps1`](Switch-Proxy.ps1), [`get-ssid.ps1`](get-ssid.ps1) | bascule automatique du proxy sur les PC Windows | `%LOCALAPPDATA%\ProxySwitch\` |
 
 ## Documentation

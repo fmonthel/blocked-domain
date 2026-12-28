@@ -102,6 +102,29 @@ Pour recevoir les alertes : installer l'application **ntfy** (Android / iOS) et 
 > Sans droits administrateur, les tâches et les fichiers appartiennent à l'utilisateur surveillé :
 > il peut les supprimer. Le topic ntfy est public : quiconque connaît son nom peut le lire ou y publier.
 
+## 4. Pare-feu : empêcher de contourner le proxy (VPN)
+
+Une appli VPN peut ignorer le proxy Windows et se connecter directement. `Kids-Firewall.ps1` bloque, pour
+les comptes des enfants seulement, toute connexion sortante sauf vers les ports du proxy (3128 et 8443).
+Sur le réseau `WCDM`, le blocage est levé automatiquement (accès direct) ; il revient sur tout autre réseau.
+
+Depuis le compte **administrateur** du parent, dans un PowerShell administrateur :
+
+```powershell
+Get-LocalUser    # noms des comptes
+$f = "$env:TEMP\Kids-Firewall.ps1"
+Invoke-WebRequest -UseBasicParsing -OutFile $f `
+    -Uri 'https://raw.githubusercontent.com/fmonthel/blocked-domain/refs/heads/main/Kids-Firewall.ps1'
+powershell -ExecutionPolicy Bypass -Command "& '$f' -Install -Account '<compte>'"
+```
+
+Journal : `C:\Program Files\KidsFirewall\kids-firewall.log`. Pour tout retirer : même commande avec `-Uninstall`.
+
+> [!WARNING]
+> Les comptes des enfants doivent être **standard** (pas administrateur). Limites : sur `WCDM` (ou un partage
+> de connexion portant ce nom) rien n'est bloqué ; un VPN installé comme service Windows, ou utilisant les
+> ports 3128 / 8443, passe aussi. Hors `WCDM`, les portails de connexion Wi-Fi ne s'ouvrent pas.
+
 ## Utilisation
 
 Forcer une exécution immédiate :

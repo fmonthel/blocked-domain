@@ -12,6 +12,25 @@ Bascule automatiquement le proxy Windows selon le réseau Wi‑Fi auquel le post
 
 Les règles sont testées dans cet ordre : la première qui correspond s'applique.
 
+## Mettre à jour (déjà installé)
+
+**Dans la session Windows de l'enfant**, PowerShell normal (pas besoin d'être administrateur) :
+
+```powershell
+$d = "$env:LOCALAPPDATA\ProxySwitch"
+Invoke-WebRequest -UseBasicParsing -OutFile "$d\Switch-Proxy.ps1" `
+    -Uri 'https://raw.githubusercontent.com/fmonthel/blocked-domain/refs/heads/main/Switch-Proxy.ps1'
+Stop-ScheduledTask  -TaskName ProxyWatchdog
+Start-ScheduledTask -TaskName ProxySwitch
+Start-ScheduledTask -TaskName ProxyWatchdog
+powershell -ExecutionPolicy Bypass -File "$d\Switch-Proxy.ps1" -Test
+```
+
+La dernière ligne doit afficher `OK` et une notification doit arriver sur le téléphone. Puis faire le
+[test complet](#4-tester-les-alertes). Si une tâche n'existe pas, suivre l'installation ci-dessous.
+
+Première installation : étapes 1 à 4, aussi dans la session de l'enfant.
+
 ## Prérequis
 
 - Windows 10 / 11
@@ -76,13 +95,21 @@ Register-ScheduledTask -TaskName 'ProxySwitch' -Trigger $trigEvent, $trigLogon `
 
 ## 3. Surveillance et alertes
 
-Une seconde tâche lance `Switch-Proxy.ps1 -Check` **toutes les 5 minutes**. Elle compare le registre
-à l'état appliqué lors du dernier changement de réseau (`expected.json`). Si quelqu'un a modifié le
-proxy à la main (désactivation, autre serveur, exceptions, script PAC), elle :
+Une seconde tâche lance `Switch-Proxy.ps1 -Check`, qui surveille **en continu** ; si elle est arrêtée, elle est
+relancée dans les 5 minutes. Une notification [ntfy](https://ntfy.sh) est envoyée quand :
 
-1. **rétablit** le proxy attendu ;
-2. **envoie une notification** sur le topic [ntfy](https://ntfy.sh) défini dans `ntfy-topic.txt` ;
-3. note l'alerte dans `switch-proxy.log`.
+| Événement | Délai | Action |
+|---|---|---|
+| Proxy désactivé ou modifié, exceptions, script PAC | 10 s | proxy rétabli |
+| Appli, fenêtre ou carte réseau VPN active | 30 s | alerte seulement |
+| `expected.json` supprimé ou modifié | 1 min | proxy rétabli |
+| Tâche `ProxySwitch` désactivée ou supprimée | 1 min | réactivation si possible |
+| Tâche `ProxyWatchdog` désactivée ou supprimée | au prochain changement de réseau ou ouverture de session | réactivation si possible |
+
+- L'alerte part **en direct, sans proxy** ; sinon par le proxy, qui laisse passer `ntfy.sh` **sans identifiant**.
+- Sans connexion, l'alerte est gardée et envoyée plus tard.
+- Chaque jour d'utilisation, un message discret « Surveillance active » arrive. **S'il manque un jour où le PC a
+  servi, la surveillance a été supprimée** : c'est le seul signe si les deux tâches ont été effacées.
 
 ```powershell
 $Script    = "$env:LOCALAPPDATA\ProxySwitch\Switch-Proxy.ps1"
@@ -101,6 +128,35 @@ Pour recevoir les alertes : installer l'application **ntfy** (Android / iOS) et 
 > [!WARNING]
 > Sans droits administrateur, les tâches et les fichiers appartiennent à l'utilisateur surveillé :
 > il peut les supprimer. Le topic ntfy est public : quiconque connaît son nom peut le lire ou y publier.
+
+## 4. Tester les alertes
+
+1. Sur le téléphone : application **ntfy**, abonnée au topic de `ntfy-topic.txt`.
+2. Sur le PC : Paramètres > Réseau et Internet > Proxy, désactiver le proxy (sur un autre réseau que `WCDM`).
+3. En 15 secondes environ, le proxy doit se réactiver et l'alerte arriver.
+
+## 5. Pare-feu : empêcher de contourner le proxy (VPN) - administrateur requis
+
+Une appli VPN peut ignorer le proxy Windows et se connecter directement. `Kids-Firewall.ps1` bloque, pour
+les comptes des enfants seulement, toute connexion sortante sauf vers les ports du proxy (3128 et 8443).
+Sur le réseau `WCDM`, le blocage est levé automatiquement (accès direct) ; il revient sur tout autre réseau.
+
+Depuis le compte **administrateur** du parent, dans un PowerShell administrateur :
+
+```powershell
+Get-LocalUser    # noms des comptes
+$f = "$env:TEMP\Kids-Firewall.ps1"
+Invoke-WebRequest -UseBasicParsing -OutFile $f `
+    -Uri 'https://raw.githubusercontent.com/fmonthel/blocked-domain/refs/heads/main/Kids-Firewall.ps1'
+powershell -ExecutionPolicy Bypass -Command "& '$f' -Install -Account '<compte>'"
+```
+
+Journal : `C:\Program Files\KidsFirewall\kids-firewall.log`. Pour tout retirer : même commande avec `-Uninstall`.
+
+> [!WARNING]
+> Les comptes des enfants doivent être **standard** (pas administrateur). Limites : sur `WCDM` (ou un partage
+> de connexion portant ce nom) rien n'est bloqué ; un VPN installé comme service Windows, ou utilisant les
+> ports 3128 / 8443, passe aussi. Hors `WCDM`, les portails de connexion Wi-Fi ne s'ouvrent pas.
 
 ## Utilisation
 
@@ -122,11 +178,6 @@ Exemple de sortie :
 2026-10-08 09:12:41  SSID='Flox-arts.net'  Profil='Flox-arts.net'  ->  proxy Flox-arts : 192.168.18.245:3128
 ```
 
-## Mise à jour
-
-Relancer la commande de l'étape 1 : le fichier est écrasé par la dernière version du dépôt.
-La tâche planifiée n'a pas besoin d'être recréée.
-
 ## Désinstallation
 
 ```powershell
@@ -139,6 +190,6 @@ Remove-Item "$env:LOCALAPPDATA\ProxySwitch" -Recurse
 
 - Seul le proxy **utilisateur** (WinINet : Edge, Chrome, la plupart des applications) est modifié.
   Les services utilisant **WinHTTP** nécessitent `netsh winhttp set proxy` (administrateur).
-- Le proxy est réappliqué à chaque connexion, mais l'utilisateur peut le désactiver manuellement
-  entre deux connexions. Pour un verrouillage strict, passer par une GPO.
+- L'utilisateur peut encore désactiver le proxy : il est rétabli en quelques secondes, avec une alerte.
+  Pour un verrouillage strict, passer par une GPO (administrateur).
 - Une fenêtre PowerShell peut apparaître une fraction de seconde au déclenchement.

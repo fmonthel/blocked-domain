@@ -378,6 +378,9 @@ store.microsoft.com
 apps.microsoft.com
 get.microsoft.com
 .winget.microsoft.com
+# Store catalog cache and app images, seen in proxy log 2026-12-27 (20:30-21:30, Store session)
+.bigcatalog-frontdoor-prod.commerce.microsoft.com
+store-images.s-microsoft.com
 .microsoftstore.com
 # Third-party Android app store (APK downloads, mostly games; bypasses the blocked Play Store) seen in proxy report 2026-11-28 (Antoine, 10:24-10:31, Chrome, 32 accesses, amid Drive Mad mirror attempts)
 .aptoide.com

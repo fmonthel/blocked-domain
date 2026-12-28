@@ -101,6 +101,18 @@ cat /root/squid/.deployed-commit             # commit en place
 /root/squid/sync-from-github.sh --force      # redéployer maintenant
 ```
 
+## PC des enfants : alertes et mise à jour automatique
+
+`Switch-Proxy.ps1` choisit le proxy selon le réseau, puis surveille le PC en continu :
+
+- **alerte ntfy** sur le téléphone des parents si le proxy est désactivé ou modifié (il est rétabli en quelques
+  secondes), si une tâche est désactivée ou si un VPN est détecté. Aucun identifiant proxy nécessaire ;
+- **mise à jour automatique** : le script se compare toutes les heures à la branche `main` et se remplace s'il
+  est différent. Là aussi, **il suffit de fusionner une MR** ;
+- **message quotidien** « Surveillance active » : s'il manque un jour où le PC a servi, vérifier le PC.
+
+Installation, test et dépannage : [Setup des PC Windows](docs/windows-setup.md).
+
 ## Contenu du dépôt
 
 | Chemin | Description | Installé sur les serveurs dans |
@@ -117,7 +129,7 @@ cat /root/squid/.deployed-commit             # commit en place
 | [`wireguard/wg0.conf.example`](wireguard/wg0.conf.example) | VPN (sans les clés) | `/etc/wireguard/wg0.conf` |
 | [`system/`](system/) | IPv6 désactivé, `resolv.conf` | `/etc/sysctl.d/`, `/etc/` |
 | [`Kids-Firewall.ps1`](Kids-Firewall.ps1) | pare-feu des PC : bloque le contournement du proxy, sauf sur WCDM | `C:\Program Files\KidsFirewall\` |
-| [`Switch-Proxy.ps1`](Switch-Proxy.ps1), [`get-ssid.ps1`](get-ssid.ps1) | bascule automatique du proxy sur les PC Windows | `%LOCALAPPDATA%\ProxySwitch\` |
+| [`Switch-Proxy.ps1`](Switch-Proxy.ps1), [`get-ssid.ps1`](get-ssid.ps1) | bascule automatique du proxy sur les PC Windows, alertes, mise à jour automatique | `%LOCALAPPDATA%\ProxySwitch\` |
 
 ## Documentation
 

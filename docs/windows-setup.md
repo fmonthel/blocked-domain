@@ -133,12 +133,13 @@ relancée dans les 5 minutes. Une notification [ntfy](https://ntfy.sh) est envoy
 ```powershell
 $Script    = "$env:LOCALAPPDATA\ProxySwitch\Switch-Proxy.ps1"
 $trigger   = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)
+$logon     = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $action    = New-ScheduledTaskAction -Execute 'powershell.exe' `
              -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`" -Check"
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-$settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+$settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -StartWhenAvailable
 
-Register-ScheduledTask -TaskName 'ProxyWatchdog' -Trigger $trigger `
+Register-ScheduledTask -TaskName 'ProxyWatchdog' -Trigger $trigger, $logon `
     -Action $action -Principal $principal -Settings $settings -Force
 ```
 
@@ -147,6 +148,15 @@ Pour recevoir les alertes : installer l'application **ntfy** (Android / iOS) et 
 > [!WARNING]
 > Sans droits administrateur, les tâches et les fichiers appartiennent à l'utilisateur surveillé :
 > il peut les supprimer. Le topic ntfy est public : quiconque connaît son nom peut le lire ou y publier.
+
+La surveillance démarre à l'ouverture de session ; `ProxySwitch` la relance aussi à chaque connexion réseau.
+En cas de doute :
+
+```powershell
+Get-ScheduledTask ProxyWatchdog | Select-Object TaskName, State      # Running attendu
+Get-ScheduledTaskInfo ProxyWatchdog                                  # LastRunTime, LastTaskResult
+Get-Content "$env:LOCALAPPDATA\ProxySwitch\switch-proxy.log" -Tail 10
+```
 
 ## 4. Tester les alertes
 

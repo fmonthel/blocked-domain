@@ -12,7 +12,22 @@ Bascule automatiquement le proxy Windows selon le réseau Wi‑Fi auquel le post
 
 Les règles sont testées dans cet ordre : la première qui correspond s'applique.
 
-## Mettre à jour (déjà installé)
+## Mise à jour automatique
+
+Une fois installé, le script se met à jour tout seul : la tâche `ProxyWatchdog` compare **toutes les heures** le
+fichier du PC à celui de la branche `main` et le remplace s'il est différent (donc aussi si quelqu'un l'a modifié).
+La nouvelle version démarre dans les 5 minutes et une notification discrète « Script mis à jour » arrive.
+Un fichier incomplet ou illisible est refusé ; l'ancienne version reste dans `Switch-Proxy.ps1.prev`.
+
+**Il suffit donc de fusionner une MR.** Pour forcer tout de suite :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\ProxySwitch\Switch-Proxy.ps1" -Update
+```
+
+Ne sont pas mis à jour automatiquement : les tâches planifiées, `ntfy-topic.txt` et `Kids-Firewall.ps1`.
+
+## Mettre à jour à la main (version sans mise à jour automatique)
 
 **Dans la session Windows de l'enfant**, PowerShell normal (pas besoin d'être administrateur) :
 

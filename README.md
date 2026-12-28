@@ -62,7 +62,11 @@ flowchart LR
   garder un grand domaine (Google, Microsoft…) tout en bloquant un de ses sous-domaines.
   Le rapport du soir détaille les sous-domaines visités sous chaque site autorisé : copier le nom voulu.
   Les pages d'un même hôte (`exemple.com/jeux`) ne se distinguent pas en HTTPS.
-- **Mot-clé** : tout domaine contenant `jeu`, `jeux` (mais pas `jeunesse`) ou `game`.
+- **Liste publique VPN / proxys / Tor / DNS chiffré**
+  ([HaGeZi](https://github.com/hagezi/dns-blocklists), environ 15 000 domaines) : chaque serveur la
+  télécharge toutes les 8 heures et l'ajoute à notre liste. Pour débloquer un de ses domaines, ajouter
+  la ligne `# allow: exemple.com` dans `blocked_domains.txt`.
+- **Mot-clé** : tout domaine contenant `jeu`, `jeux` (mais pas `jeunesse`), `game` ou `vpn`.
 - **Adresse IP au lieu d'un nom** (`https://1.2.3.4`) : bloquée. Les applis VPN (X-VPN…) se rabattent
   sur des adresses de serveurs intégrées quand leurs domaines sont bloqués. Les adresses privées
   (routeur, imprimante : `192.168.…`, `10.…`) restent permises. Le rapport du soir montre ces tentatives.

@@ -248,6 +248,55 @@ function Repair-Tache($Nom) {
     }
 }
 
+# Sans fenêtre : les tâches lancent powershell.exe derrière conhost.exe --headless. Quand Windows Terminal est le
+# terminal par défaut (Windows 11), -WindowStyle Hidden ne suffit pas : la fenêtre de la surveillance reste ouverte,
+# et la fermer arrête la surveillance. Les tâches installées avant cette version sont converties ici, une seule fois,
+# après un essai réussi de conhost --headless sur ce PC (sinon elles restent telles quelles).
+$Conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
+$script:ConhostOk = $null
+$script:Converties = @{}
+
+function Test-Conhost {
+    if ($null -ne $script:ConhostOk) { return $script:ConhostOk }
+    $script:ConhostOk = $false
+    $essai  = Join-Path $PSScriptRoot 'essai-conhost.ps1'
+    $temoin = Join-Path $PSScriptRoot 'essai-conhost.ok'
+    try {
+        Remove-Item $temoin -ErrorAction SilentlyContinue
+        Set-Content $essai "Set-Content (Join-Path `$PSScriptRoot 'essai-conhost.ok') 'ok'"
+        # Même forme de ligne de commande que les tâches : -File et chemin entre guillemets
+        $p = Start-Process $Conhost -PassThru -WindowStyle Hidden `
+             -ArgumentList "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$essai`""
+        if ($p.WaitForExit(30000) -and (Test-Path $temoin)) { $script:ConhostOk = $true }
+        else { Write-Log 'conhost --headless ne fonctionne pas sur ce PC : tâches laissées telles quelles' }
+    } catch {
+        Write-Log "conhost --headless indisponible : $($_.Exception.Message)"
+    }
+    Remove-Item $essai, $temoin -ErrorAction SilentlyContinue
+    return $script:ConhostOk
+}
+
+# Fait lancer la tâche par conhost --headless si elle lance encore powershell.exe directement.
+# Renvoie $true si la tâche vient d'être modifiée.
+function Set-SansFenetre($Nom) {
+    $t = Get-ScheduledTask -TaskName $Nom -ErrorAction SilentlyContinue
+    if (-not $t -or @($t.Actions).Count -ne 1) { return $false }
+    $a = @($t.Actions)[0]
+    if ("$($a.Execute)" -notmatch '(^|\\)powershell(\.exe)?"?$') { return $false }
+    if ($script:Converties[$Nom]) { return $false }   # un essai par exécution, pour ne pas remplir le journal
+    $script:Converties[$Nom] = $true
+    if (-not (Test-Conhost)) { return $false }
+    try {
+        $neuve = New-ScheduledTaskAction -Execute $Conhost -Argument "--headless powershell.exe $($a.Arguments)"
+        Set-ScheduledTask -TaskName $Nom -Action $neuve -ErrorAction Stop | Out-Null
+        Write-Log "Tâche $Nom : lancée sans fenêtre désormais (conhost --headless)"
+        return $true
+    } catch {
+        Write-Log "Tâche $Nom : passage sans fenêtre impossible ($($_.Exception.Message))"
+        return $false
+    }
+}
+
 # Démarre la surveillance si elle ne tourne pas : par sa tâche, sinon directement.
 # Sans risque de doublon : une seconde surveillance s'arrête d'elle-même (verrou dans le mode -Check).
 function Start-Surveillance {
@@ -256,8 +305,12 @@ function Start-Surveillance {
     Start-Sleep -Seconds 5
     if ("$((Get-ScheduledTask -TaskName 'ProxyWatchdog' -ErrorAction SilentlyContinue).State)" -eq 'Running') { return }
     Write-Log 'Tâche ProxyWatchdog non démarrée, surveillance lancée directement'
-    Start-Process powershell.exe -WindowStyle Hidden `
-        -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -Check"
+    $arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -Check"
+    if (Test-Conhost) {
+        Start-Process $Conhost -WindowStyle Hidden -ArgumentList "--headless powershell.exe $arguments"
+    } else {
+        Start-Process powershell.exe -WindowStyle Hidden -ArgumentList $arguments
+    }
 }
 
 # Applis ou cartes réseau VPN actives (nom de l'appli, titre de fenêtre, carte virtuelle)
@@ -284,6 +337,14 @@ if ($Check) {
         if ("$($_.Exception.GetBaseException().GetType().Name)" -ne 'AbandonedMutexException') { return }
     }
     Write-Log 'Surveillance démarrée'
+
+    # Tâches d'une ancienne installation : les passer sans fenêtre. Si la surveillance elle-même tourne encore
+    # dans une fenêtre, elle s'arrête : sa tâche la relance sans fenêtre dans les 5 minutes.
+    Set-SansFenetre 'ProxySwitch' | Out-Null
+    if (Set-SansFenetre 'ProxyWatchdog') {
+        Write-Log 'Surveillance relancée sans fenêtre par sa tâche dans les 5 minutes'
+        return
+    }
 
     $version = (Get-Item $PSCommandPath).LastWriteTimeUtc
     $vus     = @{}      # problèmes déjà signalés (une alerte par apparition)
@@ -324,6 +385,7 @@ if ($Check) {
                 $pb = Repair-Tache 'ProxySwitch'
                 if ($pb -and $vus['tache'] -ne $pb) { Send-Alerte $pb }
                 $vus['tache'] = $pb
+                Set-SansFenetre 'ProxySwitch' | Out-Null   # tâche réinstallée avec l'ancienne commande
                 Send-EnAttente
                 $jour = Get-Date -Format 'yyyy-MM-dd'
                 if (-not (Test-Path $JourFile) -or "$(Get-Content $JourFile -Raw)".Trim() -ne $jour) {

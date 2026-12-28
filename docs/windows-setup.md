@@ -25,7 +25,8 @@ Un fichier incomplet ou illisible est refusé ; l'ancienne version reste dans `S
 powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\ProxySwitch\Switch-Proxy.ps1" -Update
 ```
 
-Ne sont pas mis à jour automatiquement : les tâches planifiées, `ntfy-topic.txt` et `Kids-Firewall.ps1`.
+Ne sont pas mis à jour automatiquement : les tâches planifiées (sauf leur passage sans fenêtre), `ntfy-topic.txt` et
+`Kids-Firewall.ps1`.
 
 ## Mettre à jour à la main (version sans mise à jour automatique)
 
@@ -99,14 +100,20 @@ $trigEvent.Subscription = '<QueryList><Query Id="0" Path="Microsoft-Windows-Netw
 
 $trigLogon = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 
-$action    = New-ScheduledTaskAction -Execute 'powershell.exe' `
-             -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`""
+$action    = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" `
+             -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`""
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
 
 Register-ScheduledTask -TaskName 'ProxySwitch' -Trigger $trigEvent, $trigLogon `
     -Action $action -Principal $principal -Settings $settings -Force
 ```
+
+> [!NOTE]
+> `conhost.exe --headless` lance PowerShell **sans aucune fenêtre**. Avec seulement `-WindowStyle Hidden`, Windows 11
+> ouvre quand même une fenêtre Windows Terminal quand c'est le terminal par défaut, et celle de la surveillance reste
+> ouverte. Les tâches créées avec l'ancienne commande (`powershell.exe`) sont converties automatiquement par le
+> script (voir [Fenêtre PowerShell ouverte](#fenêtre-powershell-ouverte)).
 
 > [!IMPORTANT]
 > En cas d'erreur « Accès refusé », relancer ce bloc dans un PowerShell **administrateur**.
@@ -134,8 +141,8 @@ relancée dans les 5 minutes. Une notification [ntfy](https://ntfy.sh) est envoy
 $Script    = "$env:LOCALAPPDATA\ProxySwitch\Switch-Proxy.ps1"
 $trigger   = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)
 $logon     = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
-$action    = New-ScheduledTaskAction -Execute 'powershell.exe' `
-             -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`" -Check"
+$action    = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" `
+             -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`" -Check"
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -StartWhenAvailable
 
@@ -156,6 +163,29 @@ En cas de doute :
 Get-ScheduledTask ProxyWatchdog | Select-Object TaskName, State      # Running attendu
 Get-ScheduledTaskInfo ProxyWatchdog                                  # LastRunTime, LastTaskResult
 Get-Content "$env:LOCALAPPDATA\ProxySwitch\switch-proxy.log" -Tail 10
+```
+
+Dans le Planificateur de tâches, `ProxyWatchdog` affiche souvent **0x800710E0** comme dernier résultat : c'est
+normal. Toutes les 5 minutes, la tâche essaie de se relancer ; Windows refuse car la surveillance tourne déjà
+(« une seule instance »), et note ce refus.
+
+### Fenêtre PowerShell ouverte
+
+Une fenêtre (Windows Terminal, titre `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`) qui reste
+ouverte est la surveillance lancée par une tâche d'une ancienne installation. La fermer arrête la surveillance
+jusqu'au déclenchement suivant (5 minutes au plus), puis la fenêtre revient.
+
+Le script corrige les tâches tout seul : après sa mise à jour, la surveillance passe les deux tâches en
+`conhost.exe --headless` (après un essai réussi sur ce PC), s'arrête, et sa tâche la relance sans fenêtre dans les
+5 minutes. Le journal note « lancée sans fenêtre désormais ». Pour le faire tout de suite, dans la session de
+l'enfant :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\ProxySwitch\Switch-Proxy.ps1" -Update
+Stop-ScheduledTask  -TaskName ProxyWatchdog
+Start-ScheduledTask -TaskName ProxyWatchdog   # convertit les tâches et s'arrête
+Start-Sleep -Seconds 15
+Start-ScheduledTask -TaskName ProxyWatchdog   # surveillance sans fenêtre
 ```
 
 ## 4. Tester les alertes
@@ -219,4 +249,5 @@ Remove-Item "$env:LOCALAPPDATA\ProxySwitch" -Recurse
   Les services utilisant **WinHTTP** nécessitent `netsh winhttp set proxy` (administrateur).
 - L'utilisateur peut encore désactiver le proxy : il est rétabli en quelques secondes, avec une alerte.
   Pour un verrouillage strict, passer par une GPO (administrateur).
-- Une fenêtre PowerShell peut apparaître une fraction de seconde au déclenchement.
+- Les tâches tournent sans fenêtre, mais l'enfant peut toujours arrêter `powershell.exe` dans le Gestionnaire des
+  tâches : la surveillance revient dans les 5 minutes.

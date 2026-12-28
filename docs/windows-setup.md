@@ -173,9 +173,7 @@ powershell -ExecutionPolicy Bypass -Command "& '$f' -Install -Account '<compte>'
 Journal : `C:\Program Files\KidsFirewall\kids-firewall.log`. Pour tout retirer : même commande avec `-Uninstall`.
 
 > [!WARNING]
-> Les comptes des enfants doivent être **standard** (pas administrateur). Limites : sur `WCDM` (ou un partage
-> de connexion portant ce nom) rien n'est bloqué ; un VPN installé comme service Windows, ou utilisant les
-> ports 3128 / 8443, passe aussi. Hors `WCDM`, les portails de connexion Wi-Fi ne s'ouvrent pas.
+> Les comptes des enfants doivent être **standard** (pas administrateur). Hors `WCDM`, les portails de connexion Wi-Fi ne s'ouvrent pas.
 
 ## Utilisation
 

@@ -632,6 +632,10 @@ sites.google.com
 .indiedb.com
 .mod.io
 .tibia.com
+# Epic Games sites seen in proxy report 2026-12-27 (Timothé, 20:35-20:36, Chrome, alongside 8 blocked epicgames.com attempts): Rocket League official site 20:36,
+# Unreal Engine site / Epic shared web components 20:35-20:36 (same category as .unity.com)
+.rocketleague.com
+.unrealengine.com
 # Chess sites (chess.com, chesscomfiles.com, lichess.org...) are intentionally allowed on parent request (2026-12-15): do not list them here.
 
 # ---------------------------------------------------------------------------

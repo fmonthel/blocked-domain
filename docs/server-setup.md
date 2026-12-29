@@ -1,6 +1,6 @@
 # Installation d'un serveur
 
-Procédure pour (ré)installer **nicomaque** ou **aphrodite** (Debian 11/12, en root).
+Procédure pour (ré)installer **nicomaque** ou **aphrodite** (Debian 12 ou 13, en root).
 Les deux serveurs sont indépendants : chacun télécharge la blocklist et envoie son propre rapport.
 
 ## 1. Réseau

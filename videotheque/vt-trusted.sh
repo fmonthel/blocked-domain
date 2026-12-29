@@ -1,10 +1,10 @@
 #!/bin/bash
 # Vidéothèque : IP publiques de la famille traitées par nginx comme sources de confiance : jamais
 # limitées, et marquées « 1 » dans le journal, donc ignorées par fail2ban et par la supervision.
-#  - aphrodite : son proxy (connexion obligatoire) arrive avec l'IP publique d'aphrodite ;
-#  - nicomaque : le routeur de la maison fait du NAT loopback, les appareils de la maison qui
-#    utilisent l'adresse publique arrivent avec l'IP publique de la maison. Sans cette ligne, la
-#    maison entière pourrait être limitée, voire bannie par fail2ban.
+#  - nicomaque : son proxy et les appareils de la maison arrivent avec l'IP publique de la maison
+#    (le site est sur aphrodite, dans l'autre maison). Sans cette ligne, la maison entière pourrait
+#    être limitée, voire bannie par fail2ban ;
+#  - aphrodite : les appareils de son réseau qui utilisent l'adresse publique (NAT loopback).
 # Ces IP sont dynamiques (No-IP) : résolues toutes les 5 min (cron) ; nginx n'est rechargé que
 # si elles ont changé. Proxy local (127.0.0.1), LAN et VPN : déjà dans nginx-videotheque.conf.
 set -u

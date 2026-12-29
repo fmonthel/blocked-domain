@@ -1,6 +1,6 @@
 # Vidéothèque (Video Library)
 
-Copie locale de chaînes YouTube éducatives sur **nicomaque**, servie par un site façon YouTube
+Copie locale de chaînes YouTube éducatives sur **aphrodite** (sur nicomaque jusqu'au 2026-12-29), servie par un site façon YouTube
 (interface en anglais). Pas de connexion : les enfants y passent par le proxy (déjà authentifié) ; les
 accès extérieurs directs sont limités et surveillés (voir « Protection contre les abus »).
 
@@ -8,7 +8,7 @@ accès extérieurs directs sont limités et surveillés (voir « Protection cont
 
 Modifier [`videotheque/chaines.conf`](../videotheque/chaines.conf) par pull request (une URL de chaîne par ligne,
 ex. `https://www.youtube.com/@YMONKA`). Après fusion :
-- la synchro (15 min) installe la nouvelle liste sur nicomaque ;
+- la synchro (15 min) installe la nouvelle liste sur aphrodite ;
 - la nuit suivante (01:30), `vt-sync.py` commence à copier la chaîne, des vidéos les plus récentes aux plus
   anciennes, avec un budget par nuit (40 vidéos par défaut) : une grosse chaîne met donc plusieurs semaines ;
 - ensuite, chaque nuit, seulement les nouvelles vidéos (et le dimanche une repasse complète).
@@ -20,7 +20,7 @@ Seul l'onglet « Vidéos » est copié (pas de Shorts, pas de directs), en 720p 
 
 `https://www.youtube.com/@Chaine  mode=demand  keep=10  expire=30`
 
-- Chaque nuit : catalogue complet (titres, durées) et miniatures **copiées sur nicomaque** (ytimg.com reste
+- Chaque nuit : catalogue complet (titres, durées) et miniatures **copiées sur aphrodite** (ytimg.com reste
   bloqué pour les enfants), plus les `keep` vidéos les plus récentes.
 - Les autres vidéos portent l'étiquette « On demand » : au premier clic, le site affiche « Preparing your
   video… » avec l'avancement (~1 min pour une vidéo de 8 min), puis la lance. Les clics suivants sont instantanés.
@@ -29,7 +29,7 @@ Seul l'onglet « Vidéos » est copié (pas de Shorts, pas de directs), en 720p 
 - Service `videotheque-demande` (`vt-demande.py`, 127.0.0.1:8091, nginx `/api/`) : n'accepte que les vidéos
   du catalogue d'une chaîne « demand » (impossible de faire télécharger une autre vidéo YouTube), une à la
   fois, file de 5, 60 par jour au plus.
-- YouTube reste entièrement bloqué par le proxy : c'est nicomaque qui télécharge, les enfants ne voient
+- YouTube reste entièrement bloqué par le proxy : c'est aphrodite qui télécharge, les enfants ne voient
   que la vidéothèque.
 
 ## Fichiers du dépôt → serveur
@@ -48,31 +48,30 @@ Seul l'onglet « Vidéos » est copié (pas de Shorts, pas de directs), en 720p 
 | `videotheque/web/*` | `/opt/videotheque/web/` |
 
 `sync-from-github.sh` n'installe ces fichiers que si `/etc/videotheque/enabled` existe (préparation unique du
-serveur, faite hors dépôt : volume `/srv/videotheque`, nginx, ffmpeg, yt-dlp dans `/opt/videotheque/venv`,
+serveur, faite hors dépôt : volume `/srv/videotheque` (RAID 5 de disques USB), nginx, ffmpeg, yt-dlp dans `/opt/videotheque/venv`,
 QuickJS-NG `/usr/local/bin/qjs`, utilisateur `videotheque`, certbot et certificat Let's Encrypt, petit site nginx « acme » sur le port 80,
-pare-feu 80/443). aphrodite les ignore. Le site du dépôt exige le certificat : il doit exister avant le
+pare-feu 80/443). nicomaque les ignore. Le site du dépôt exige le certificat : il doit exister avant le
 premier déploiement (sinon `nginx -t` échoue et la synchro garde l'ancienne version).
 
 ## Accès
 
-- Site : `https://videos.flox-arts.net/` — ports 443 et 80 redirigés par le routeur vers nicomaque. Pas de connexion.
+- Site : `https://videos.flox-arts.net/` — ports 443 et 80 redirigés par le routeur vers aphrodite.
+  nginx y sert aussi le site de dev d'Ombrovo (hors dépôt) : la vidéothèque ne répond qu'à son propre nom. Pas de connexion.
   Certificat Let's Encrypt renouvelé automatiquement (`certbot.timer`, méthode webroot `/var/www/letsencrypt`,
   nginx rechargé après chaque renouvellement). Le port 80 ne sert qu'aux vérifications de Let's Encrypt et
   redirige tout le reste vers https. L'ancien port 8090 n'existe plus.
-- La même adresse marche partout : à la maison (le routeur Nokia d'EBOX fait du NAT loopback, testé le
-  2026-11-24 : les appareils de la maison arrivent avec l'IP publique de la maison), à l'extérieur, via les
-  proxys et via le VPN.
-- Via le proxy de nicomaque : `/etc/hosts` de nicomaque fait pointer le nom vers 127.0.0.1 (trafic local).
-- Via le VPN de nicomaque : BIND (zone RPZ locale `/etc/bind/db.rpz.local`, propre au serveur) répond
-  `192.168.18.245` pour ce nom.
+- La même adresse marche partout : à la maison (par Internet, le site est dans l'autre maison ; les appareils
+  arrivent avec l'IP publique de la maison), à l'extérieur, via les proxys et via le VPN.
+- Via le proxy d'aphrodite : `/etc/hosts` d'aphrodite fait pointer le nom vers 127.0.0.1 (trafic local).
+- Via le VPN d'aphrodite : BIND (zone RPZ locale `/etc/bind/db.rpz.local`, propre au serveur) répond
+  `192.168.18.210` pour ce nom. Via le proxy ou le VPN de nicomaque : adresse publique d'aphrodite.
 - Via les proxys (Squid) : `CONNECT videos.flox-arts.net:443`, autorisé comme tout site https.
-- Secours à la maison : `https://192.168.18.245/` (avertissement de certificat : le nom ne correspond pas).
 
 ## Protection contre les abus
 
-Sources **de confiance**, jamais limitées ni bannies : proxy de nicomaque (127.0.0.1), réseau de la maison
-(192.168.18.0/24), VPN (10.10.10.0/24), IP publique d'aphrodite (son proxy) et IP publique de la maison
-(appareils de la maison via le NAT loopback du routeur) ; ces deux IP dynamiques sont résolues toutes les
+Sources **de confiance**, jamais limitées ni bannies : proxy d'aphrodite (127.0.0.1), son réseau local
+(192.168.18.0/24), VPN (10.10.10.0/24), IP publique de la maison (proxy de nicomaque, appareils de la maison)
+et IP publique d'aphrodite (appareils de son réseau via le NAT loopback) ; ces deux IP dynamiques sont résolues toutes les
 5 min par `vt-trusted.sh`. On se fie à l'IP source, pas aux en-têtes `Via` / `X-Forwarded-For` (falsifiables).
 nginx note dans le journal `1` (confiance) ou `0` (extérieur) en 2e champ.
 
@@ -111,8 +110,8 @@ Réglages propres au serveur (facultatif) : `/etc/videotheque/local.conf`, secti
 
 yt-dlp est mis à jour chaque lundi (`pip install -U "yt-dlp[default]"`). Si `status.json` signale une erreur
 (défi JavaScript, format indisponible, refus répétés), la supervision envoie une alerte ; mettre à jour yt-dlp à la
-main et relancer une synchro limitée. yt-dlp utilise QuickJS-NG comme moteur JavaScript (nicomaque est en i686 :
-pas de deno ni de node ≥ 22).
+main et relancer une synchro limitée. yt-dlp utilise QuickJS-NG comme moteur JavaScript (choisi pour nicomaque,
+en i686 : pas de deno ni de node ≥ 22).
 
 ### Refus de YouTube (« Sign in to confirm you're not a bot », 429)
 

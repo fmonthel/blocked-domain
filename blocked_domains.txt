@@ -537,6 +537,10 @@ sites.google.com
 .jamestore214.github.io
 # Clicker browser-games portal ("Fun Clicker", with an unblocked section) seen in proxy report 2026-12-13 (Timothé, 11:46-11:59, Chrome, 4 accesses, alongside construct-static.com and blocked games.construct.net attempts)
 .funclicker.com
+# Unblocked-games directory on GitHub Pages ("Unblocked Games for School Chromebook Links", 186 games) seen in proxy report 2026-12-28 (Timothé, 14:16-14:23, Chrome, 3 accesses; same day: blocked sites.google.com / poki / Newgrounds attempts); only this subdomain, not github.io
+.chromebookunlocked.github.io
+# Newgrounds ad server (ads inside Newgrounds games, also when embedded on mirrors) seen in proxy report 2026-12-28 (Timothé, 14:08-14:12, Chrome, 2 accesses; same day: blocked apifiles.ngfiles.com attempts)
+.ngads.com
 
 # ---------------------------------------------------------------------------
 # Games - .io multiplayer games
@@ -751,6 +755,9 @@ copilot.cloud.microsoft
 .tasknivol.com
 .mivarquen.xyz
 .fleskoran.xyz
+# Unidentified domain seen in proxy report 2026-12-28 (Antoine, 13:38-13:40, Chrome, 6 accesses, amid an ad-tech burst on marmiton.org), precautionary block:
+# no identifiable owner or service, and a third-party urlscan.io scan of it was flagged as suspicious
+.gjigle.com
 
 # ---------------------------------------------------------------------------
 # Gambling - whole top-level domains

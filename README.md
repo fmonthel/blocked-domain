@@ -9,7 +9,7 @@ Deux serveurs indépendants, configurés à l'identique :
 | Serveur | Rôle | Réseau | Accès depuis Internet |
 |---|---|---|---|
 | **nicomaque** (Debian 12, Squid 5.7) | principal | `192.168.18.245` | `nk-h2k4g2.flox-arts.net:8443` (routeur : 8443 → 3128) |
-| **aphrodite** (Raspberry Pi, Debian 11, Squid 4.13) | secours, autre site | `192.168.18.210` | `nk-j8b3b7.flox-arts.net:8443` |
+| **aphrodite** (mini PC, Debian 13, Squid 6.13) | secours, autre site ; héberge la [vidéothèque](docs/videotheque.md) | `192.168.18.210` | `nk-j8b3b7.flox-arts.net:8443` |
 
 ## Schéma
 

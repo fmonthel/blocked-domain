@@ -94,7 +94,7 @@ deploy scripts/sync-from-github.sh       /root/squid/sync-from-github.sh       7
 deploy scripts/squid-proxy.cron          /etc/cron.d/squid-proxy               644 check_none
 deploy bind/named.conf.options           /etc/bind/named.conf.options          644 check_named && RELOAD_NAMED=1
 
-# Video Library (videotheque/): only on servers prepared for it (/etc/videotheque/enabled, nicomaque).
+# Video Library (videotheque/): only on servers prepared for it (/etc/videotheque/enabled, aphrodite).
 # Other servers ignore these files.
 RELOAD_NGINX=0; RELOAD_F2B=0; RESTART_DEMANDE=0; RELOAD_SYSTEMD=0
 if [ -f /etc/videotheque/enabled ]; then

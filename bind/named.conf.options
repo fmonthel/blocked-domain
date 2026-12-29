@@ -6,9 +6,9 @@ options {
 	allow-recursion { 127.0.0.1; 10.10.10.0/24; };
 
 	// Local overrides (split-horizon) for VPN clients: names answered with a LAN address on this
-	// server only, e.g. videos.flox-arts.net -> nicomaque's LAN IP, because the router has no NAT
-	// loopback. The zone file is per server and NOT in this repo: /etc/bind/db.rpz.local
-	// (records on nicomaque, empty on aphrodite; it must exist). Everything else is resolved normally.
+	// server only, e.g. videos.flox-arts.net -> aphrodite's LAN IP, so that they do not depend on the
+	// NAT loopback of the router. The zone file is per server and NOT in this repo: /etc/bind/db.rpz.local
+	// (records on aphrodite, empty on nicomaque; it must exist). Everything else is resolved normally.
 	response-policy { zone "rpz.local"; };
 };
 

@@ -711,6 +711,8 @@ copilot.cloud.microsoft
 .yiaho.com
 # AI video generator (AI avatars) seen in proxy report 2026-11-26 (Timothé, 14:34-15:01, Edge, 30 accesses)
 .synthesia.io
+# Ace (Arpeely): AI browser / AI chat assistant, seen in proxy report 2026-12-28 (Timothé, 14:04-14:11, Chrome, 2 accesses to cdn2.ace.ai, probably an ad for it)
+.ace.ai
 
 # ---------------------------------------------------------------------------
 # Other (from previous list)
@@ -755,9 +757,6 @@ copilot.cloud.microsoft
 .tasknivol.com
 .mivarquen.xyz
 .fleskoran.xyz
-# Unidentified domain seen in proxy report 2026-12-28 (Antoine, 13:38-13:40, Chrome, 6 accesses, amid an ad-tech burst on marmiton.org), precautionary block:
-# no identifiable owner or service, and a third-party urlscan.io scan of it was flagged as suspicious
-.gjigle.com
 
 # ---------------------------------------------------------------------------
 # Gambling - whole top-level domains

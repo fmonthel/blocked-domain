@@ -541,6 +541,17 @@ sites.google.com
 .chromebookunlocked.github.io
 # Newgrounds ad server (ads inside Newgrounds games, also when embedded on mirrors) seen in proxy report 2026-12-28 (Timothé, 14:08-14:12, Chrome, 2 accesses; same day: blocked apifiles.ngfiles.com attempts)
 .ngads.com
+# Browser games seen in proxy report 2026-12-29 (Chrome):
+# neal.fun, browser-games site (Infinite Craft, Stimulation Clicker, multiplayer Cursor Camp): Timothé 10:07-20:51 (40 accesses), Antoine 12:12-15:11 (18 accesses);
+# probable Cursor Camp game server on DigitalOcean: Timothé 12:13 (1 access; only this subdomain, not ondigitalocean.app)
+.neal.fun
+.cursor-camp-dovag.ondigitalocean.app
+# Emupedia / EmuOS (retro PC games in the browser): Timothé 09:44-09:51 (4 accesses); Super Mario Bros multiplayer server opened from EmuOS:
+# Timothé 09:44-09:50 (8 accesses; only this account's subdomains, not serv00.net)
+.emupedia.net
+.ezzeldeen.serv00.net
+# Townscaper developer's site (hosts the playable web version of the game): Timothé 09:50 (1 access, during the EmuOS session)
+.oskarstalberg.com
 
 # ---------------------------------------------------------------------------
 # Games - .io multiplayer games

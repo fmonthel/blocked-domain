@@ -7,10 +7,11 @@ Bascule automatiquement le proxy Windows selon le réseau Wi‑Fi auquel le post
 | Réseau | Proxy appliqué |
 |---|---|
 | Profil contenant `WCDM` | Désactivé |
-| `Flox-arts.net` (profil ou SSID) | `http://192.168.18.245:3128` |
-| Tout autre réseau | `http://nk-h2k4g2.flox-arts.net:8443` |
+| Tout autre réseau | `http://kids-proxy.flox-arts.net:8443` |
 
-Les règles sont testées dans cet ordre : la première qui correspond s'applique.
+`kids-proxy.flox-arts.net` est un CNAME (zone `flox-arts.net`, chez OVH) vers le serveur en service. Pour passer à
+l'autre serveur, changer ce CNAME : rien à faire sur les PC. Les deux serveurs ont les mêmes comptes et mots de passe.
+Si ce nom ne répond pas, les alertes et la mise à jour du script passent par `nk-h2k4g2.flox-arts.net:8443`.
 
 ## Mise à jour automatique
 
@@ -232,7 +233,7 @@ Get-Content "$env:LOCALAPPDATA\ProxySwitch\switch-proxy.log" -Tail 5
 Exemple de sortie :
 
 ```
-2026-10-08 09:12:41  SSID='Flox-arts.net'  Profil='Flox-arts.net'  ->  proxy Flox-arts : 192.168.18.245:3128
+2026-10-08 09:12:41  SSID='Flox-arts.net'  Profil='Flox-arts.net'  ->  proxy FORCÉ : kids-proxy.flox-arts.net:8443
 ```
 
 ## Désinstallation

@@ -8,8 +8,11 @@ Deux serveurs indépendants, configurés à l'identique :
 
 | Serveur | Rôle | Réseau | Accès depuis Internet |
 |---|---|---|---|
-| **nicomaque** (Debian 12, Squid 5.7) | principal | `192.168.18.245` | `nk-h2k4g2.flox-arts.net:8443` (routeur : 8443 → 3128) |
-| **aphrodite** (mini PC, Debian 13, Squid 6.13) | secours, autre site ; héberge la [vidéothèque](docs/videotheque.md) | `192.168.18.210` | `nk-j8b3b7.flox-arts.net:8443` |
+| **nicomaque** (Debian 12, Squid 5.7) | proxy et VPN | `192.168.18.245` | `nk-h2k4g2.flox-arts.net:8443` (routeur : 8443 → 3128) |
+| **aphrodite** (mini PC, Debian 13, Squid 6.13) | proxy et VPN, autre site ; héberge la [vidéothèque](docs/videotheque.md) | `192.168.18.210` | `nk-j8b3b7.flox-arts.net:8443` |
+
+Les PC des enfants utilisent `kids-proxy.flox-arts.net:8443`, un CNAME (chez OVH) vers le serveur en service :
+pour passer de l'un à l'autre, changer ce CNAME.
 
 ## Schéma
 
@@ -29,7 +32,7 @@ flowchart LR
         end
     end
 
-    subgraph Site2["Autre site (secours)"]
+    subgraph Site2["Autre site"]
         R2["Routeur<br/>8443, 51820"]
         subgraph A["aphrodite"]
             SQ2["Squid :3128 / :8443"]
@@ -42,8 +45,9 @@ flowchart LR
     WEB(("Internet"))
     MAIL["Gmail SMTP :587<br/>→ e-mail aux parents"]
 
-    PC -- "à la maison : 192.168.18.245:3128" --> SQ1
-    PC -- "ailleurs : nk-h2k4g2…:8443" --> R1 --> SQ1
+    PC -- "kids-proxy…:8443" --> DNS{"CNAME<br/>kids-proxy"}
+    DNS -. "nicomaque en service" .-> R1 --> SQ1
+    DNS -. "aphrodite en service" .-> R2
     TEL -- "VPN" --> R1 --> WG1
     TEL -. "secours" .-> R2 --> WG2
     SQ1 --> WEB

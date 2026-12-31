@@ -7,8 +7,10 @@
 # N'utilise pas netsh : fonctionne sans la localisation et sans droits admin
 param([switch]$Check, [switch]$Test, [switch]$Update)
 
-$ProxyDefaut = 'nk-h2k4g2.flox-arts.net:8443'
-$ProxyFlox   = '192.168.18.245:3128'
+# Nom qui suit le serveur en service (CNAME chez OVH) : changer de serveur = changer le DNS, pas ce script
+$ProxyDefaut = 'kids-proxy.flox-arts.net:8443'
+# Seulement pour les alertes et la mise à jour, si $ProxyDefaut ne répond pas ; jamais mis dans Windows
+$ProxySecours = 'nk-h2k4g2.flox-arts.net:8443'
 $ProxyBypass = '<local>'
 $RegPath     = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
 $Log         = Join-Path $PSScriptRoot 'switch-proxy.log'
@@ -73,7 +75,7 @@ function Send-Ntfy($Message, $Priorite) {
     $topic = "$(Get-Content $NtfyFile -Raw)".Trim()
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $corps = [Text.Encoding]::UTF8.GetBytes($Message)
-    foreach ($via in '', $ProxyDefaut, $ProxyFlox) {
+    foreach ($via in '', $ProxyDefaut, $ProxySecours) {
         try {
             $req = [Net.WebRequest]::Create("https://ntfy.sh/$topic")
             $req.Method      = 'POST'
@@ -109,7 +111,7 @@ function Send-EnAttente {
 # Télécharge un fichier (octets) : en direct, sinon par le proxy sans identifiant. $null si échec.
 function Get-Fichier($Url) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    foreach ($via in '', $ProxyDefaut, $ProxyFlox) {
+    foreach ($via in '', $ProxyDefaut, $ProxySecours) {
         try {
             $req = [Net.WebRequest]::Create($Url)
             $req.Timeout   = 8000
@@ -195,14 +197,10 @@ function Get-Attendu {
         $profil = (Get-NetConnectionProfile | Select-Object -ExpandProperty Name) -join ', '
     }
 
-    # Règles, testées dans l'ordre
+    # Accès direct sur WCDM, proxy partout ailleurs
     if ($profil -like '*WCDM*') {
         $serveur = $null
         $action  = 'proxy DÉSACTIVÉ'
-    }
-    elseif ($profil -eq 'Flox-arts.net' -or $ssid -eq 'Flox-arts.net') {
-        $serveur = $ProxyFlox
-        $action  = "proxy Flox-arts : $ProxyFlox"
     }
     else {
         $serveur = $ProxyDefaut

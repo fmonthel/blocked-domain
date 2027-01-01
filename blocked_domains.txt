@@ -552,6 +552,8 @@ sites.google.com
 .ezzeldeen.serv00.net
 # Townscaper developer's site (hosts the playable web version of the game): Timothé 09:50 (1 access, during the EmuOS session)
 .oskarstalberg.com
+# neal.fun copy on Firebase Hosting seen in proxy report 2026-12-31 (Timothé, 12:34, Chrome, 1 access, one minute after the first blocked neal.fun attempt); only this subdomain, not firebaseapp.com
+.neal-fun.firebaseapp.com
 
 # ---------------------------------------------------------------------------
 # Games - .io multiplayer games

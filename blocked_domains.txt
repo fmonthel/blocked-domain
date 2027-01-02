@@ -541,6 +541,14 @@ sites.google.com
 .chromebookunlocked.github.io
 # Newgrounds ad server (ads inside Newgrounds games, also when embedded on mirrors) seen in proxy report 2026-12-28 (Timothé, 14:08-14:12, Chrome, 2 accesses; same day: blocked apifiles.ngfiles.com attempts)
 .ngads.com
+# Browser-games portals seen in proxy report 2027-01-01 (Chrome, 1 access each):
+# horror-games portals (That's Not My Neighbor, FNAF, Granny...): Antoine 20:41, same day as blocked silvergames / azgame.io / time-shooter.com / drifted.com attempts
+.thatisnotmyneighbor.com
+.freakcircus.io
+# Drift Hunters sites (also host other racing games) 20:50-20:51, GTA-themed games portal (also lists 2v2.io) 20:51: Timothé, same day as blocked turball.io / poki.com attempts
+.drifthuntersfree.com
+.drifthuntersonline.io
+.gta5browser.com
 # Browser games seen in proxy report 2026-12-29 (Chrome):
 # neal.fun, browser-games site (Infinite Craft, Stimulation Clicker, multiplayer Cursor Camp): Timothé 10:07-20:51 (40 accesses), Antoine 12:12-15:11 (18 accesses);
 # probable Cursor Camp game server on DigitalOcean: Timothé 12:13 (1 access; only this subdomain, not ondigitalocean.app)
